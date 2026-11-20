@@ -1,0 +1,215 @@
+/*
+ * Boost design tokens (Boost App Design, October 2026).
+ * Warm paper background, one teal accent, one soft yellow for "now". Nothing time-related is red.
+ *
+ * Set on <html> from the student's comfort settings:
+ *   data-theme="light" | "dark"   data-contrast="high"   data-motion="reduce" | "full"
+ *   data-spacing="relaxed"        data-font="lexend" | "device"
+ */
+
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f3ee;
+  --surface: #fffefb;
+  --surface-sunk: #ece9e2;
+  --ink: #1e2a2f;
+  --ink-muted: #4d5a5f;
+  --rule: #dad5cb;
+  --control-border: #7d8689;
+  --accent: #1e5a63;
+  --accent-ink: #ffffff;
+  --accent-soft: #ddecec;
+  --highlight: #f2d58a;
+  --highlight-ink: #1e2a2f;
+  --done: #2e6a4e;
+  --done-soft: #e0efe6;
+  --attention: #8a5800;
+  --attention-soft: #fbf0d8;
+  --danger: #a1312f;
+  --danger-soft: #f9e5e3;
+  --focus: #1e5a63;
+  --shadow: 0 1px 2px rgb(30 42 47 / 0.06), 0 6px 18px rgb(30 42 47 / 0.06);
+
+  --cat-work: #2f6690;
+  --cat-work-soft: #dee9f2;
+  --cat-school: #6b5b95;
+  --cat-school-soft: #e9e5f2;
+  --cat-personal: #3f6a46;
+  --cat-personal-soft: #e3eee4;
+  --cat-health: #8e4c2b;
+  --cat-health-soft: #f5e6dd;
+  --cat-event: #5b6670;
+  --cat-event-soft: #e6e9ec;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141b1e;
+  --surface: #1c2529;
+  --surface-sunk: #10171a;
+  --ink: #e7ecec;
+  --ink-muted: #a9b6b9;
+  --rule: #2e3a3f;
+  --control-border: #7f8e92;
+  --accent: #8ccfd6;
+  --accent-ink: #0d2427;
+  --accent-soft: #213b40;
+  --highlight: #5a4a1a;
+  --highlight-ink: #fff4d6;
+  --done: #8fd6b0;
+  --done-soft: #1e3a2d;
+  --attention: #f2c46b;
+  --attention-soft: #3a2f14;
+  --danger: #ff9c95;
+  --danger-soft: #45201f;
+  --focus: #8ccfd6;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 18px rgb(0 0 0 / 0.3);
+
+  --cat-work: #9cc3e6;
+  --cat-work-soft: #1f3346;
+  --cat-school: #c7b8ea;
+  --cat-school-soft: #2e2840;
+  --cat-personal: #a9d3ae;
+  --cat-personal-soft: #22352a;
+  --cat-health: #ebb497;
+  --cat-health-soft: #3b2a20;
+  --cat-event: #c2cbd2;
+  --cat-event-soft: #2a3238;
+}
+
+/* High contrast: text reaches 7:1, lines are solid. */
+:root[data-theme="light"][data-contrast="high"] {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-sunk: #f0f0f0;
+  --ink: #000000;
+  --ink-muted: #1f1f1f;
+  --rule: #000000;
+  --control-border: #000000;
+  --accent: #0b3f47;
+  --accent-soft: #d4ecec;
+  --highlight: #ffe066;
+  --highlight-ink: #000000;
+  --done: #0f4a2f;
+  --attention: #5c3a00;
+  --danger: #7f1d1b;
+  --focus: #000000;
+  --shadow: none;
+  --cat-work: #123f63;
+  --cat-school: #43356d;
+  --cat-personal: #22472a;
+  --cat-health: #5f2c12;
+  --cat-event: #2f3a43;
+}
+
+:root[data-theme="dark"][data-contrast="high"] {
+  --bg: #000000;
+  --surface: #000000;
+  --surface-sunk: #141414;
+  --ink: #ffffff;
+  --ink-muted: #f0f0f0;
+  --rule: #ffffff;
+  --control-border: #ffffff;
+  --accent: #a8e6ec;
+  --accent-ink: #000000;
+  --accent-soft: #00363b;
+  --highlight: #ffe066;
+  --highlight-ink: #000000;
+  --done: #a6f0c8;
+  --attention: #ffd97a;
+  --danger: #ffb3ad;
+  --focus: #ffffff;
+  --shadow: none;
+}
+
+:root {
+  --font-body: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --font-heading: "Lexend Variable", "Lexend", system-ui, sans-serif;
+  --font-device: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* 17px body. Everything is in rem, so the text size setting scales the whole app. */
+  --text-xs: 0.8125rem; /* 14px, the smallest size used */
+  --text-sm: 0.882rem; /* 15px */
+  --text-md: 1rem; /* 17px */
+  --text-lg: 1.059rem; /* 18px, card titles */
+  --text-xl: 1.294rem; /* 22px, section titles */
+  --text-2xl: 1.765rem; /* 30px, page titles */
+
+  --leading: 1.59;
+  --tracking: 0;
+  --word-spacing: 0;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  --radius-sm: 10px; /* controls */
+  --radius-md: 14px; /* cards */
+  --target: 2.75rem; /* 44px minimum touch target */
+  --menu-width: 15.3rem; /* 260px at 100% text, grows with the text size setting */
+  --content-max: 1160px;
+  --measure: 42rem;
+  --rule-width: 1px;
+  --control-width: 1.5px;
+  --focus-width: 3px;
+  --duration: 120ms;
+}
+
+:root[data-contrast="high"] {
+  --rule-width: 2px;
+  --control-width: 2px;
+  --focus-width: 4px;
+}
+
+:root[data-spacing="relaxed"] {
+  --leading: 1.85;
+  --tracking: 0.03em;
+  --word-spacing: 0.12em;
+}
+
+:root[data-motion="reduce"] {
+  --duration: 0ms;
+}
+
+:root[data-font="lexend"] {
+  --font-body: "Lexend Variable", "Lexend", system-ui, sans-serif;
+}
+
+:root[data-font="device"] {
+  --font-body: var(--font-device);
+  --font-heading: var(--font-device);
+}
+
+/* Theme colour: changes buttons, links, focus rings and highlights. Every pair keeps 4.5:1 or more. */
+:root[data-accent="blue"] { --accent: #2f6690; --accent-soft: #dee9f2; --focus: #2f6690; }
+:root[data-theme="dark"][data-accent="blue"] { --accent: #9dc3e6; --accent-soft: #1f3346; --focus: #9dc3e6; --accent-ink: #0d1b24; }
+:root[data-accent="purple"] { --accent: #6b5b95; --accent-soft: #e9e5f2; --focus: #6b5b95; }
+:root[data-theme="dark"][data-accent="purple"] { --accent: #c7b8ea; --accent-soft: #2e2840; --focus: #c7b8ea; --accent-ink: #0d1b24; }
+:root[data-accent="green"] { --accent: #3f6a46; --accent-soft: #e3eee4; --focus: #3f6a46; }
+:root[data-theme="dark"][data-accent="green"] { --accent: #a9d3ae; --accent-soft: #22352a; --focus: #a9d3ae; --accent-ink: #0d1b24; }
+:root[data-accent="orange"] { --accent: #8e4c2b; --accent-soft: #f5e6dd; --focus: #8e4c2b; }
+:root[data-theme="dark"][data-accent="orange"] { --accent: #ebb497; --accent-soft: #3b2a20; --focus: #ebb497; --accent-ink: #0d1b24; }
+:root[data-accent="slate"] { --accent: #3f4a53; --accent-soft: #e6e9ec; --focus: #3f4a53; }
+:root[data-theme="dark"][data-accent="slate"] { --accent: #c2cbd2; --accent-soft: #2b343b; --focus: #c2cbd2; --accent-ink: #0d1b24; }
+:root[data-accent="navy"] { --accent: #0e2754; --accent-soft: #dfe5f0; --focus: #0e2754; }
+:root[data-theme="dark"][data-accent="navy"] { --accent: #a9bfea; --accent-soft: #1c2840; --focus: #a9bfea; --accent-ink: #0d1b24; }
+:root[data-accent="ocean"] { --accent: #3e7490; --accent-soft: #dcebf1; --focus: #3e7490; }
+:root[data-theme="dark"][data-accent="ocean"] { --accent: #8ec5da; --accent-soft: #1b3440; --focus: #8ec5da; --accent-ink: #0d1b24; }
+
+/* App icon: the tile and mark next to the name in the menu. */
+:root { --icon-tile: #0e2754; --icon-mark: #8ccfd6; --icon-border: transparent; }
+:root[data-icon="ocean"] { --icon-tile: #3e7490; --icon-mark: #8ccfd6; }
+:root[data-icon="oceanSoft"] { --icon-tile: #3e7490; --icon-mark: #569aae; }
+:root[data-icon="night"] { --icon-tile: #141b1e; --icon-mark: #5fb3bc; }
+:root[data-icon="paper"] { --icon-tile: #f5f3ee; --icon-mark: #0e2754; --icon-border: #dad5cb; }
+:root[data-icon="sunrise"] { --icon-tile: #f2d58a; --icon-mark: #0e2754; }
+:root[data-theme="dark"][data-icon="night"] { --icon-border: #2e3a3f; }
+
+:root[data-font="opendyslexic"] {
+  --font-body: "OpenDyslexic", "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+}

@@ -1,0 +1,19 @@
+# Builds the Boost container image in Google Cloud. deploy/google-cloud.sh runs it like this:
+#   gcloud builds submit --config deploy/cloudbuild.yaml --substitutions=_IMAGE=...,_SPEECH_MODEL=medium .
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - --build-arg=SPEECH_MODEL=${_SPEECH_MODEL}
+      - --build-arg=WITH_SPEECH=${_WITH_SPEECH}
+      - --tag=${_IMAGE}
+      - .
+images:
+  - ${_IMAGE}
+substitutions:
+  _IMAGE: ""
+  _SPEECH_MODEL: medium
+  _WITH_SPEECH: "true"
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: 3600s

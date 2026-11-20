@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Local settings and secrets
+.env
+.env.local
+*.local.json
+service-account*.json
+api/keys/
+deploy/settings.env
+
+# Local data
+api/data/
+api/tests/_uploads/
+api/tests/_files/
+.emulator-data/
+.emulator-data.saving/
+.emulator-data.old/
+samples/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Delivery folder used when copying updates in
+.sync/

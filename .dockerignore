@@ -1,0 +1,26 @@
+# Keep the image small and never copy private settings into it.
+.git
+.sync
+.emulator-data
+.vscode
+.idea
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+**/.venv
+**/venv
+
+api/.env
+api/keys
+api/data
+api/tests
+web/.env
+web/.env.*
+web/dist
+
+*.log
+docs
+samples
+deploy/settings.env

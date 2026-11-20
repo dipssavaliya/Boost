@@ -1,0 +1,6 @@
+# Files that are not sent to Google Cloud Build (it builds the image from the rest).
+#!include:.dockerignore
+.git
+**/node_modules
+**/.venv
+**/venv

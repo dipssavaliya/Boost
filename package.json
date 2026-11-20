@@ -1,0 +1,11 @@
+{
+  "name": "boost",
+  "private": true,
+  "description": "Boost for Sapphire. Tools used across the project (local Firebase emulators, deploys).",
+  "scripts": {
+    "emulators": "firebase emulators:start --project demo-boost --import ./.emulator-data --export-on-exit ./.emulator-data"
+  },
+  "devDependencies": {
+    "firebase-tools": "^15.30.0"
+  }
+}

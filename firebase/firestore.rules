@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// Boost reads and writes Firestore through its own API (server side), which is not
+// limited by these rules. These rules decide what a signed-in browser could reach
+// directly: only that person's own data, and nothing else.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false;
+
+      match /{collection}/{document=**} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow write: if false;
+      }
+    }
+
+    // Shared records (help requests, mentor links, suggestions) are only handled by the API,
+    // which checks who is allowed to see each one.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
