@@ -9,9 +9,11 @@ from pydantic import EmailStr, Field
 from ..account.service import load_profile, profile_path
 from ..auth import CurrentUser, current_user
 from ..common.clock import iso, now, parse_iso
+from ..common.language import fill, language_of
 from ..common.model import ApiModel
 from ..common.notices import add_notice
 from ..errors import BadRequest, Forbidden, NotFound
+from ..jobs import mail
 from ..store import Store, get_store
 
 router = APIRouter(prefix="/api/mentor-links", tags=["mentoring"])
@@ -27,6 +29,7 @@ class MentorLink(ApiModel):
     mentor_email: str
     status: str
     created_at: str
+    emailed: bool | None = None  # only when an invite was just sent
 
 
 class InviteIn(ApiModel):
@@ -82,17 +85,49 @@ def invite(data: InviteIn, user: CurrentUser = Depends(current_user), store: Sto
         },
     )
     if mentor:
-        add_notice(
-            store,
-            mentor["id"],
-            "mentor",
-            "{name} asked you to be their mentor",
-            "/mentor",
-            detail="You'll only see what they choose to send you.",
-            link_label="Look at the request",
-            values={"name": profile.name},
-        )
-    return doc
+        _tell_mentor(store, mentor["id"], doc)
+    # The mentor may not use Boost yet, so the invite also goes by email.
+    language = language_of(mentor or store.get(profile_path(user.uid)) or {})
+    values = {"name": profile.name, "email": email}
+    emailed = mail.send(
+        email,
+        fill(INVITE_SUBJECT, values, language),
+        fill(INVITE_TEXT, values, language) + "\n\n" + fill(INVITE_HOW, values, language),
+        REQUESTS_PAGE,
+        language=language,
+        footer=False,
+    )
+    return {**doc, "emailed": emailed}
+
+
+REQUESTS_PAGE = "/mentor/requests"
+INVITE_SUBJECT = "{name} asked you to be their mentor in Boost"
+INVITE_TEXT = (
+    "{name} uses Boost, the Sapphire app for interns, and would like you to be their mentor. "
+    "You only see what they choose to send you: weekly updates, and whether they took on a task you suggested."
+)
+INVITE_HOW = "To accept, sign in to Boost with this email address ({email}), or create an account with it."
+
+
+def _tell_mentor(store: Store, mentor_uid: str, link: dict) -> None:
+    add_notice(
+        store,
+        mentor_uid,
+        "mentor",
+        "{name} asked you to be their mentor",
+        REQUESTS_PAGE,
+        detail="You'll only see what they choose to send you.",
+        key=f"mentor-request-{link['id']}",
+        link_label="Look at the request",
+        values={"name": link.get("studentName") or ""},
+    )
+
+
+def tell_new_account(store: Store, uid: str, email: str) -> None:
+    """Someone invited by email made their Boost account: the request waits in their notifications."""
+    for link in store.query("mentorLinks", [("mentorEmail", "==", email.lower())]):
+        if link.get("status") == "pending":
+            _tell_mentor(store, uid, link)
 
 
 @router.post("/{link_id}/accept", response_model=MentorLink)

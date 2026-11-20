@@ -31,6 +31,16 @@ FRENCH = {
     "{name} shared a weekly update": "{name} a partagé un point de la semaine",
     "Week of {date}": "Semaine du {date}",
     "Open it in Boost: {link}": "Ouvrir dans Boost : {link}",
+    "{name} asked you to be their mentor in Boost": "{name} t'a demandé d'être son mentor dans Boost",
+    "{name} uses Boost, the Sapphire app for interns, and would like you to be their mentor. "
+    "You only see what they choose to send you: weekly updates, and whether they took on a task you suggested.": (
+        "{name} utilise Boost, l'application de Sapphire pour les stagiaires, et aimerait que tu sois son mentor. "
+        "Tu vois seulement ce que cette personne choisit de t'envoyer : les points de la semaine, et si elle a "
+        "accepté une tâche que tu as suggérée."
+    ),
+    "To accept, sign in to Boost with this email address ({email}), or create an account with it.": (
+        "Pour accepter, connecte-toi à Boost avec cette adresse courriel ({email}), ou crée un compte avec elle."
+    ),
     'You get these emails because you turned on "Also send by email" in Boost. You can turn it off in Settings.': (
         "Tu reçois ces courriels parce que tu as activé « Envoyer aussi par courriel » dans Boost. "
         "Tu peux le désactiver dans les Paramètres."

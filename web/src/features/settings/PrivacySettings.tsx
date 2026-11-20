@@ -17,6 +17,7 @@ interface MentorLink {
   mentorName: string;
   mentorEmail: string;
   status: "pending" | "active";
+  emailed?: boolean | null;
 }
 
 function KeepFor<K extends keyof Privacy>({ field, options, privacy, onChange, label }: { field: K; options: Privacy[K][]; privacy: Privacy; onChange: (p: Privacy) => void; label: string }) {
@@ -43,11 +44,15 @@ function MentorCard() {
   const mine = (links.data ?? []).find((l) => l.studentId === profile?.id);
 
   const invite = useMutation({
-    mutationFn: () => api("/mentor-links", { method: "POST", body: { email } }),
-    onSuccess: async () => {
+    mutationFn: () => api<MentorLink>("/mentor-links", { method: "POST", body: { email } }),
+    onSuccess: async (link) => {
       setEmail("");
       await qc.invalidateQueries({ queryKey: ["mentor-links"] });
-      toast(t("Invite sent. They'll see it when they sign in to Boost."));
+      toast(
+        link.emailed
+          ? t("Invite sent. We emailed {email} a link to accept it.", { email: link.mentorEmail })
+          : t("Invite saved, but email isn't set up on this Boost server. Ask them to sign in to Boost with {email} to accept it.", { email: link.mentorEmail }),
+      );
     },
   });
   const code = useMutation({ mutationFn: () => api<{ code: string; expiresAt: string }>("/mentor-links/code", { method: "POST" }) });

@@ -83,6 +83,10 @@ def load_profile(store: Store, user: CurrentUser) -> Profile:
                 "createdAt": iso(),
             },
         )
+        if user.email:
+            from ..mentoring.links import tell_new_account  # imported here: links.py uses this file
+
+            tell_new_account(store, user.uid, user.email)
     elif user.email and doc.get("email") != user.email:
         doc = store.update(profile_path(user.uid), {"email": user.email}) or doc
     # Days Boost was opened, for "12 days in a row" on Progress. Written once a day at most.

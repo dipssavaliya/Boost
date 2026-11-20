@@ -20,6 +20,8 @@ const SCREENS = [
   "features/capture/TaskCaptures.tsx",
   "lib/focus.ts",
   "components/layout/SignOutButton.tsx",
+  "features/mentor/MentorPages.tsx",
+  "features/settings/PrivacySettings.tsx",
 ];
 
 function sentences(file: string): string[] {

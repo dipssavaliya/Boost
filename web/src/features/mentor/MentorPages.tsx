@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { Button, Dialog, EmptyState, ErrorState, LinkButton, LoadingState, Notice, PageHeader, Tag, useToast } from "../../components/ui";
 import { api, errorMessage, saveBlob } from "../../lib/api";
 import { addDays, asDate, clock, currentLocale, currentZone, todayString, zoneDay, zoneMinute } from "../../lib/format";
 import { useT } from "../../lib/i18n";
 import { useMentor, useMentorReport, type MentorOverview } from "../../lib/mentor";
+import { useSession } from "../../lib/session";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Suggestion } from "../../lib/suggestions";
 
@@ -255,6 +256,96 @@ function ConnectDialog({ open, onClose }: { open: boolean; onClose: () => void }
   );
 }
 
+interface MentorRequest {
+  id: string;
+  studentName: string;
+  mentorEmail: string;
+  status: "pending" | "active";
+}
+
+/** Interns who invited this person by email and are waiting for an answer. */
+function useRequests() {
+  const { profile } = useSession();
+  const email = (profile?.email ?? "").toLowerCase();
+  const links = useQuery({ queryKey: ["mentor-links"], queryFn: () => api<MentorRequest[]>("/mentor-links") });
+  return { ...links, requests: (links.data ?? []).filter((l) => l.status === "pending" && l.mentorEmail === email) };
+}
+
+function RequestsCard({ requests, titled = true }: { requests: MentorRequest[]; titled?: boolean }) {
+  const t = useT();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { refreshProfile } = useSession();
+  const accept = useMutation({
+    mutationFn: (r: MentorRequest) => api(`/mentor-links/${r.id}/accept`, { method: "POST" }),
+    onSuccess: async (_, r) => {
+      await refreshProfile();
+      await qc.invalidateQueries({ queryKey: ["mentor-links"] });
+      await qc.invalidateQueries({ queryKey: ["mentor"] });
+      toast(t("You're connected with {name}.", { name: r.studentName }));
+      navigate("/mentor");
+    },
+    onError: (err) => toast(errorMessage(err), "error"),
+  });
+  const decline = useMutation({
+    mutationFn: (r: MentorRequest) => api(`/mentor-links/${r.id}`, { method: "DELETE" }),
+    onSuccess: async (_, r) => {
+      await qc.invalidateQueries({ queryKey: ["mentor-links"] });
+      toast(t("Request declined. {name} can invite someone else.", { name: firstName(r.studentName) }));
+    },
+    onError: (err) => toast(errorMessage(err), "error"),
+  });
+  return (
+    <section className="card stack-sm" aria-label={t("Mentor requests")}>
+      {titled && <h2 className="h3">{t("Mentor requests")}</h2>}
+      <ul className="plain-list stack">
+        {requests.map((r) => (
+          <li key={r.id} className="stack-sm">
+            <p className="strong">{t("{name} asked you to be their mentor", { name: r.studentName })}</p>
+            <p className="small muted">{t("You'll only see what they choose to send you.")}</p>
+            <div className="row">
+              <Button size="sm" variant="primary" busy={accept.isPending && accept.variables?.id === r.id} disabled={accept.isPending || decline.isPending} onClick={() => accept.mutate(r)}>
+                {t("Accept")}
+              </Button>
+              <Button size="sm" busy={decline.isPending && decline.variables?.id === r.id} disabled={accept.isPending || decline.isPending} onClick={() => decline.mutate(r)}>
+                {t("No thanks")}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** /mentor/requests: where the invite email leads. Open to anyone signed in, mentor or not yet. */
+export function MentorRequestsPage() {
+  const t = useT();
+  const { profile } = useSession();
+  const links = useRequests();
+  useEffect(() => {
+    document.title = `${t("Mentor requests")} · Boost`;
+  }, [t]);
+  const mentor = profile?.role === "mentor";
+  return (
+    <div className="stack narrow">
+      <PageHeader title={t("Mentor requests")} description={t("Interns who asked you to be their mentor in Boost.")} />
+      {links.isLoading ? (
+        <LoadingState label={t("Opening requests")} />
+      ) : links.isError ? (
+        <ErrorState error={links.error} onRetry={() => links.refetch()} />
+      ) : links.requests.length ? (
+        <RequestsCard requests={links.requests} titled={false} />
+      ) : (
+        <EmptyState title={t("No requests right now")} action={<LinkButton to={mentor ? "/mentor" : "/today"}>{mentor ? t("Back to your students") : t("Back to Today")}</LinkButton>}>
+          {t("When an intern invites {email}, the request shows here.", { email: profile?.email ?? "" })}
+        </EmptyState>
+      )}
+    </div>
+  );
+}
+
 function useMentorPage(title: string) {
   const t = useT();
   useEffect(() => {
@@ -267,6 +358,7 @@ function useMentorPage(title: string) {
 export function MentorHomePage() {
   const t = useT();
   const page = useMentorPage("Your students");
+  const { requests } = useRequests();
   const [connecting, setConnecting] = useState(false);
   return (
     <div className="stack">
@@ -285,6 +377,7 @@ export function MentorHomePage() {
           <p className="small">{t("Their tasks, calendar, check-ins, moods, meetings or captures.")}</p>
         </div>
       </section>
+      {requests.length > 0 && <RequestsCard requests={requests} />}
       {page.isLoading ? (
         <LoadingState label={t("Opening your students")} />
       ) : page.isError ? (

@@ -6,7 +6,7 @@ import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { BreakPage } from "./features/focus/BreakPage";
 import { MeetingNotesPage } from "./features/meetings/MeetingNotesPage";
 import { MeetingsPage } from "./features/meetings/MeetingsPage";
-import { MentorHomePage, MentorReportPage, MentorReportsPage } from "./features/mentor/MentorPages";
+import { MentorHomePage, MentorReportPage, MentorReportsPage, MentorRequestsPage } from "./features/mentor/MentorPages";
 import { PlanMyDayPage } from "./features/planning/PlanMyDayPage";
 import { EveningReviewPage } from "./features/progress/EveningReviewPage";
 import { ProgressPage } from "./features/progress/ProgressPage";
@@ -51,7 +51,7 @@ export const PAGES: { path: string; element: ReactElement }[] = [
   { path: "/progress/evening", element: <EveningReviewPage /> },
   { path: "/capture", element: <ContextAnchorPage /> },
   { path: "/mentor", element: <MentorHomePage /> },
-  { path: "/mentor/requests", element: <Navigate to="/mentor" replace /> },
+  { path: "/mentor/requests", element: <MentorRequestsPage /> },
   { path: "/mentor/reports", element: <MentorReportsPage /> },
   { path: "/mentor/reports/:id", element: <MentorReportPage /> },
 ];
