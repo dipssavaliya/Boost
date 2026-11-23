@@ -5,8 +5,8 @@
 }
 
 html {
-  /* 106.25% = 17px. The text size setting (90-150%) multiplies this. */
-  font-size: calc(106.25% * var(--text-scale, 1));
+  /* 93.75% = 15px. The text size setting (90-150%) multiplies this. */
+  font-size: calc(93.75% * var(--text-scale, 1));
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }

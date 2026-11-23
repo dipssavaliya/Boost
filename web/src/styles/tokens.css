@@ -128,13 +128,13 @@
   --font-heading: "Lexend Variable", "Lexend", system-ui, sans-serif;
   --font-device: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 
-  /* 17px body. Everything is in rem, so the text size setting scales the whole app. */
-  --text-xs: 0.8125rem; /* 14px, the smallest size used */
-  --text-sm: 0.882rem; /* 15px */
-  --text-md: 1rem; /* 17px */
-  --text-lg: 1.059rem; /* 18px, card titles */
-  --text-xl: 1.294rem; /* 22px, section titles */
-  --text-2xl: 1.765rem; /* 30px, page titles */
+  /* 15px body. Everything is in rem, so the text size setting scales the whole app. */
+  --text-xs: 0.8125rem; /* 12px, the smallest size used */
+  --text-sm: 0.882rem; /* 13px */
+  --text-md: 1rem; /* 15px */
+  --text-lg: 1.059rem; /* 16px, card titles */
+  --text-xl: 1.294rem; /* 19px, section titles */
+  --text-2xl: 1.765rem; /* 26px, page titles */
 
   --leading: 1.59;
   --tracking: 0;
