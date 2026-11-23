@@ -268,7 +268,7 @@ def test_the_website_is_served_with_the_api(tmp_path, monkeypatch, store):
     config = client.get("/api/web-config.js")
     assert config.headers["content-type"].startswith("application/javascript")
     assert '"apiKey": "web-key"' in config.text and '"useEmulators": false' in config.text
-    assert '"idleMinutes": 5' in config.text  # signed out after 5 minutes without use, unless changed
+    assert f'"idleMinutes": {get_settings().idle_sign_out_minutes}' in config.text  # the sign-out time reaches the website
     shutil.rmtree(site)
 
 

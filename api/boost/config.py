@@ -25,7 +25,7 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:5173"
     # Minutes without any use before the website signs the person out (0 = never).
-    idle_sign_out_minutes: int = Field(default=5, ge=0, le=24 * 60)
+    idle_sign_out_minutes: int = Field(default=25, ge=0, le=24 * 60)
     data_key: str = ""
 
     upload_dir: Path = API_ROOT / "data" / "uploads"

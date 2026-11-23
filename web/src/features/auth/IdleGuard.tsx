@@ -20,7 +20,7 @@ function sharedLast(): number {
 }
 
 /**
- * Signs out after a few minutes without any use (5 by default), with a one-minute warning first.
+ * Signs out after a few minutes without any use (25 by default), with a one-minute warning first.
  * A running focus timer (until it is ten minutes past its time), a break, a recording or an upload
  * count as use, so they are never cut off.
  */

@@ -28,5 +28,5 @@ export function useKeepAwake(active: boolean) {
 /** Minutes without any activity before Boost signs out. 0 turns it off. Set on the server. */
 export function idleMinutes(): number {
   const fromServer = typeof window !== "undefined" ? window.BOOST_CONFIG?.idleMinutes : undefined;
-  return typeof fromServer === "number" && fromServer >= 0 ? fromServer : 5;
+  return typeof fromServer === "number" && fromServer >= 0 ? fromServer : 25;
 }

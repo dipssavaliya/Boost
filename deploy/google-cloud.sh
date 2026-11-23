@@ -207,7 +207,7 @@ write_env() {
   add SMTP_USER "${SMTP_USER:-}"
   add MAIL_FROM "${MAIL_FROM:-}"
   add SUPPORT_EMAIL "${SUPPORT_EMAIL:-}"
-  add IDLE_SIGN_OUT_MINUTES "${IDLE_SIGN_OUT_MINUTES:-5}"
+  add IDLE_SIGN_OUT_MINUTES "${IDLE_SIGN_OUT_MINUTES:-25}"
 }
 
 deploy_service() {
