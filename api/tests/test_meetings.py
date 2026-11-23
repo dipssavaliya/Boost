@@ -112,6 +112,25 @@ def test_tone_radar_and_notes_with_ai(ruth, monkeypatch):
     assert len([t for t in tones if t]) == 2
 
 
+def test_tone_labels_can_be_made_later_after_turning_on_the_ai_helper(ruth, monkeypatch):
+    meeting = upload(ruth, tone="false").json()  # the AI helper was off, so no tone labels were asked for
+    assert ruth.get(f"/api/meetings/{meeting['id']}").json()["madeBy"] == "rules"
+    ruth.patch("/api/me", json={"aiHelper": True})
+    monkeypatch.setattr(helper, "ai_available", lambda: True)
+    monkeypatch.setattr(
+        helper,
+        "ask_json",
+        lambda *a, **k: {
+            "summary": ["The goal is the analytics dashboard."],
+            "actions": [],
+            "tone": [{"p": 0, "label": "directive", "sure": True, "why": "A clear request."}],
+        },
+    )
+    again = ruth.post(f"/api/meetings/{meeting['id']}/notes").json()
+    assert again["madeBy"] == "ai" and again["options"]["tone"] is True
+    assert again["paragraphs"][0]["tone"]["label"] == "directive"
+
+
 def test_ai_down_falls_back_to_rules(ruth, monkeypatch):
     ruth.patch("/api/me", json={"aiHelper": True})
     monkeypatch.setattr(helper, "ai_available", lambda: True)

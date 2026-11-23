@@ -357,7 +357,12 @@ class Meetings:
             raise BadRequest("Boost is still working on this recording.")
         if not doc.get("paragraphs"):
             raise BadRequest("There is no transcript yet. Press Try again to run the recording again.")
-        self.store.update(self._path(meeting_id), {"status": "notes", "error": None, "updatedAt": iso()})
+        changes = {"status": "notes", "error": None, "updatedAt": iso()}
+        if helper.mode_for(self.profile) == "ai":
+            # Making the notes again is how tone labels are added later (for example after the
+            # AI helper was turned on), so ask for them this time even if they were off at upload.
+            changes["options"] = {**doc.get("options", {}), "tone": True}
+        self.store.update(self._path(meeting_id), changes)
         self._start(meeting_id, notes_only=True)
         return self.get(meeting_id)
 
