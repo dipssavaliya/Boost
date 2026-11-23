@@ -245,7 +245,7 @@ rm -f "$CORS_FILE"
 say "Setting up the worker that turns recordings into notes"
 gcloud run jobs deploy "$WORKER_JOB" --image="$IMAGE" --region="$REGION" --service-account="$SA" \
   --command=python,-m,boost.worker --args=jobs --tasks=1 --max-retries=0 --task-timeout=3h \
-  --cpu=4 --memory=4Gi --execution-environment=gen2 \
+  --cpu=4 --memory=8Gi --execution-environment=gen2 \
   --env-vars-file="$ENV_FILE" ${SECRETS:+--set-secrets="$SECRETS"} --quiet >/dev/null
 gcloud run jobs add-iam-policy-binding "$WORKER_JOB" --region="$REGION" --member="serviceAccount:$SA" \
   --role=roles/run.jobsExecutorWithOverrides >/dev/null
