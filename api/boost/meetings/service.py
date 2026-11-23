@@ -4,6 +4,7 @@ import contextlib
 import logging
 import os
 import shutil
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from pathlib import Path
@@ -28,6 +29,8 @@ log = logging.getLogger("boost.meetings")
 
 ALLOWED = {".mp3", ".m4a", ".wav", ".mp4", ".webm", ".ogg", ".oga", ".aac", ".mov", ".mpeg", ".mpga", ".weba"}
 WORKING = ("uploaded", "transcribing", "notes")
+# While turning speech into text, Boost looks this often (in seconds) to see whether Pause was pressed.
+PAUSE_CHECK_SECONDS = 10
 # A recording the browser started sending but never finished is cleared after this long.
 UPLOAD_GIVE_UP = timedelta(hours=12)
 
@@ -305,7 +308,44 @@ class Meetings:
                 return self.remake_notes(meeting_id)
             raise BadRequest("The recording was deleted, so it can't be run again. Please upload it again.", "no_audio")
         self.store.update(
-            self._path(meeting_id), {"status": "uploaded", "progress": 0, "error": None, "updatedAt": iso()}
+            self._path(meeting_id),
+            {
+                "status": "uploaded",
+                "progress": 0,
+                "error": None,
+                "pauseRequested": False,
+                "partial": None,
+                "resumeFrom": None,
+                "updatedAt": iso(),
+            },
+        )
+        self._start(meeting_id)
+        return self.get(meeting_id)
+
+    def pause(self, meeting_id: str) -> Meeting:
+        """Stops turning speech into text after the piece Boost is on. What is done so far is kept."""
+        doc = self._doc(meeting_id)
+        if doc.get("status") == "paused":
+            return self.full(doc)
+        if doc.get("status") not in ("uploaded", "transcribing"):
+            raise BadRequest("Only a recording that is being turned into text can be paused.", "not_pausable")
+        self.store.update(self._path(meeting_id), {"pauseRequested": True})
+        return self.get(meeting_id)
+
+    def resume(self, meeting_id: str) -> Meeting:
+        """Carries on from where a paused recording stopped."""
+        doc = self._doc(meeting_id)
+        if doc.get("status") in WORKING:
+            if doc.get("pauseRequested"):  # changed their mind before it stopped
+                self.store.update(self._path(meeting_id), {"pauseRequested": False})
+            return self.get(meeting_id)
+        if doc.get("status") != "paused":
+            raise BadRequest("This recording isn't paused.", "not_paused")
+        if not _audio_exists(doc.get("audioPath")):
+            raise BadRequest("The recording was deleted, so it can't carry on. Please upload it again.", "no_audio")
+        self.store.update(
+            self._path(meeting_id),
+            {"status": "uploaded", "pauseRequested": False, "error": None, "updatedAt": iso()},
         )
         self._start(meeting_id)
         return self.get(meeting_id)
@@ -485,20 +525,53 @@ def process(store: Store, uid: str, meeting_id: str, profile: dict, notes_only: 
         if notes_only:
             paras = [{**p, "tone": None} for p in doc.get("paragraphs", [])]
         else:
-            update(status="transcribing", progress=0, started_at=iso())
+            # After a pause, carry on from where it stopped and keep what was written out before.
+            earlier = [engine.Segment(**s) for s in doc.get("partial") or []]
+            resume_from = float(doc.get("resumeFrom") or 0) if doc.get("partial") is not None else 0.0
+            if doc.get("pauseRequested"):  # Pause was pressed before Boost got to it
+                update(status="paused", pause_requested=False)
+                return
+            update(status="transcribing", progress=doc.get("progress", 0) if resume_from else 0, started_at=iso())
+            looked = {"at": time.monotonic()}
+
+            def keep_going() -> bool:
+                if time.monotonic() - looked["at"] < PAUSE_CHECK_SECONDS:
+                    return True
+                looked["at"] = time.monotonic()
+                latest = store.get(path)
+                return latest is not None and not latest.get("pauseRequested")
+
+            carry_on = {"start_at": resume_from} if resume_from else {}
             with _audio_file(doc.get("audioPath")) as local:
                 transcript = engine.transcribe(
                     str(local),
                     on_progress=lambda pct: update(progress=pct),
                     on_start=lambda seconds: update(duration_sec=round(seconds, 1)),
+                    keep_going=keep_going,
+                    **carry_on,
                 )
-            paras = engine.paragraphs(transcript.segments)
+            spoken = earlier + transcript.segments
+            if transcript.stopped_at is not None:
+                done = int(min(99, transcript.stopped_at / transcript.duration * 100)) if transcript.duration else 0
+                update(
+                    status="paused",
+                    pause_requested=False,
+                    progress=done,
+                    partial=[{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text} for s in spoken],
+                    resume_from=transcript.stopped_at,
+                )
+                return
+            if not spoken:
+                raise engine.NoSpeech()
+            paras = engine.paragraphs(spoken)
             update(
                 status="notes",
                 progress=100,
                 paragraphs=paras,
                 duration_sec=round(transcript.duration, 1),
-                language=transcript.language,
+                language=transcript.language or doc.get("language"),
+                partial=None,
+                resume_from=None,
             )
 
         changes: dict = {"paragraphs": paras}

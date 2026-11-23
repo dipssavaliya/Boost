@@ -13,9 +13,12 @@ export const working = (status: MeetingStatus) => status === "uploading" || stat
 
 /** Rough time left, worked out from how fast this computer has gone so far. */
 export function timeLeft(m: MeetingSummary, now = Date.now()): string | null {
-  if (m.status !== "transcribing" || !m.startedAt || m.progress < 5) return null;
+  // After a pause, only count what was done since it carried on.
+  const before = m.resumeFrom && m.durationSec ? Math.floor((m.resumeFrom / m.durationSec) * 100) : 0;
+  const done = m.progress - before;
+  if (m.status !== "transcribing" || m.pauseRequested || !m.startedAt || done < 5) return null;
   const spent = (now - new Date(m.startedAt).getTime()) / 1000;
-  const left = (spent / m.progress) * (100 - m.progress) + 20;
+  const left = (spent / done) * (100 - m.progress) + 20;
   if (left < 60) return tr("less than a minute");
   return tr("about {time}", { time: duration(Math.round(left / 60)) });
 }

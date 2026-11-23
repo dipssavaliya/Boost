@@ -18,7 +18,7 @@ def run_jobs_now(monkeypatch):
     """Background jobs run straight away, and speech to text returns a fixed transcript."""
     monkeypatch.setattr(meetings, "submit", lambda kind, fn, *args: fn(*args))
 
-    def fake_transcribe(path, on_progress=None, batched=True, on_start=None):
+    def fake_transcribe(path, on_progress=None, batched=True, on_start=None, **_):
         if on_start:
             on_start(40.0)
         if on_progress:
@@ -73,7 +73,7 @@ def test_keep_audio_and_delete_it_later(ruth):
 
 
 def test_no_speech_shows_a_plain_error_and_try_again(ruth, monkeypatch):
-    def silent(path, on_progress=None, batched=True, on_start=None):
+    def silent(path, on_progress=None, batched=True, on_start=None, **_):
         raise NoSpeech()
 
     monkeypatch.setattr(engine, "transcribe", silent)
@@ -193,7 +193,7 @@ def test_delete_meeting(ruth):
 
 
 def test_deleting_while_working_stops_quietly(ruth, store, monkeypatch):
-    def deleted_midway(path, on_progress=None, batched=True, on_start=None):
+    def deleted_midway(path, on_progress=None, batched=True, on_start=None, **_):
         for doc in store.query("users/ruth/meetings"):
             store.delete(f"users/ruth/meetings/{doc['id']}")
         if on_progress:
@@ -204,6 +204,53 @@ def test_deleting_while_working_stops_quietly(ruth, store, monkeypatch):
     upload(ruth)
     assert ruth.get("/api/meetings").json() == []
     assert ruth.get("/api/notices").json() == []
+
+
+def test_pause_keeps_what_is_done_and_resume_carries_on(ruth, store, monkeypatch):
+    monkeypatch.setattr(meetings, "PAUSE_CHECK_SECONDS", 0)
+    carried_on_from = []
+
+    def pausing(path, on_progress=None, batched=True, on_start=None, start_at=0.0, keep_going=None):
+        on_start(40.0)
+        if not start_at:
+            # The student presses Pause partway through the first half.
+            for doc in store.query("users/ruth/meetings"):
+                store.update(f"users/ruth/meetings/{doc['id']}", {"pauseRequested": True})
+            assert keep_going() is False
+            return Transcript(SPOKEN[:2], 40.0, "en", stopped_at=14.0)
+        carried_on_from.append(start_at)
+        return Transcript(SPOKEN[2:], 40.0, "en")
+
+    monkeypatch.setattr(engine, "transcribe", pausing)
+    meeting = upload(ruth).json()
+    paused = ruth.get(f"/api/meetings/{meeting['id']}").json()
+    assert paused["status"] == "paused" and paused["resumeFrom"] == 14.0 and paused["progress"] == 35
+    assert paused["pauseRequested"] is False and paused["paragraphs"] == []
+    assert ruth.get("/api/meetings").json()[0]["status"] == "paused"
+
+    done = ruth.post(f"/api/meetings/{meeting['id']}/resume").json()
+    assert carried_on_from == [14.0]
+    assert done["status"] == "ready" and done["resumeFrom"] is None
+    text = " ".join(p["text"] for p in done["paragraphs"])
+    assert "analytics dashboard" in text and "November 16" in text  # before and after the pause
+    assert done["audioKept"] is False  # the recording is still removed once it is finished
+    assert ruth.post(f"/api/meetings/{meeting['id']}/pause").json()["error"]["code"] == "not_pausable"
+    assert ruth.post(f"/api/meetings/{meeting['id']}/resume").json()["error"]["code"] == "not_paused"
+
+
+def test_pause_before_it_starts_and_changing_your_mind(ruth, monkeypatch):
+    waiting = []
+    monkeypatch.setattr(meetings, "submit", lambda kind, fn, *args: waiting.append((fn, args)))
+    meeting = upload(ruth).json()
+    url = f"/api/meetings/{meeting['id']}"
+    assert ruth.post(f"{url}/pause").json()["pauseRequested"] is True
+    assert ruth.post(f"{url}/resume").json()["pauseRequested"] is False  # changed their mind in time
+    ruth.post(f"{url}/pause")
+    fn, args = waiting.pop()
+    fn(*args)
+    assert ruth.get(url).json()["status"] == "paused"
+    monkeypatch.setattr(meetings, "submit", lambda kind, fn, *args: fn(*args))
+    assert ruth.post(f"{url}/resume").json()["status"] == "ready"
 
 
 def test_description_is_saved_searched_edited_and_exported(ruth):

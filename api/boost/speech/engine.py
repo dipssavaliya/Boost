@@ -45,6 +45,8 @@ class Transcript:
     segments: list[Segment]
     duration: float
     language: str | None
+    # Set when the work was paused: the point in the recording (in seconds) to carry on from.
+    stopped_at: float | None = None
 
 
 _model = None
@@ -111,8 +113,14 @@ def transcribe(
     on_progress: Callable[[int], None] | None = None,
     batched: bool = True,
     on_start: Callable[[float], None] | None = None,
+    start_at: float = 0.0,
+    keep_going: Callable[[], bool] | None = None,
 ) -> Transcript:
-    """Turns a recording into text. Silent parts are skipped. Reports the length first, then progress 0 to 100."""
+    """Turns a recording into text. Silent parts are skipped. Reports the length first, then progress 0 to 100.
+
+    start_at carries on from that many seconds into the recording (after a pause). When keep_going
+    says no, it stops after the piece it is on and returns what it has, with stopped_at set.
+    """
     model, pipeline = _load()
     from .audio import RATE, NotAudio, decode
 
@@ -127,25 +135,37 @@ def transcribe(
     duration = len(audio) / RATE
     if on_start:
         on_start(duration)
+    start_at = min(max(0.0, start_at), duration)
+    rest = audio[int(start_at * RATE) :] if start_at else audio
+    reached = start_at
+    stopped = False
     try:
-        if batched:
-            segments, info = pipeline.transcribe(audio, batch_size=8, vad_filter=True)
+        if start_at and len(rest) < RATE // 2:  # paused right at the end: nothing left to write out
+            segments, info = [], None
+        elif batched:
+            segments, info = pipeline.transcribe(rest, batch_size=8, vad_filter=True)
         else:
-            segments, info = model.transcribe(audio, vad_filter=True)
+            segments, info = model.transcribe(rest, vad_filter=True)
         for seg in segments:
             text = seg.text.strip()
+            reached = start_at + float(seg.end)
             if text:
-                out.append(Segment(float(seg.start), float(seg.end), text))
+                out.append(Segment(start_at + float(seg.start), reached, text))
             if on_progress and duration:
-                pct = min(99, int(seg.end / duration * 100))
+                pct = min(99, int(reached / duration * 100))
                 if pct >= last + 5:
                     last = pct
                     on_progress(pct)
+            if keep_going and not keep_going():
+                stopped = True
+                break
     except Exception as exc:  # the recording was fine; something went wrong in speech to text itself
         log.exception("Speech to text failed")
         raise SpeechUnavailable("Speech to text didn't work this time. Please try again in a minute.") from exc
-    log.info("Speech to text: %.1f s of sound written out in %.1f s", duration, time.monotonic() - began)
-    if not out:
+    log.info("Speech to text: %.1f s of sound written out in %.1f s", duration - start_at, time.monotonic() - began)
+    if stopped:
+        return Transcript(out, duration, getattr(info, "language", None), stopped_at=round(reached, 2))
+    if not out and not start_at:
         raise NoSpeech()
     if on_progress:
         on_progress(100)

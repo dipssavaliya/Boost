@@ -4,7 +4,7 @@ import { working } from "./meetingFormat";
 import { tr } from "./format";
 import { holdAwake } from "./idle";
 
-export type MeetingStatus = "uploading" | "uploaded" | "transcribing" | "notes" | "ready" | "failed";
+export type MeetingStatus = "uploading" | "uploaded" | "transcribing" | "paused" | "notes" | "ready" | "failed";
 export type ToneLabel = "directive" | "constructive" | "joking" | "supportive" | "information";
 export type ActionStatus = "todo" | "doing" | "done";
 
@@ -39,6 +39,10 @@ export interface MeetingSummary {
   date: string;
   status: MeetingStatus;
   progress: number;
+  /** Pause was pressed; Boost stops after the part it is on. */
+  pauseRequested: boolean;
+  /** Where a paused recording carries on from, in seconds. */
+  resumeFrom: number | null;
   error: string | null;
   durationSec: number | null;
   peopleCount: number | null;

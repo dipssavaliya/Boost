@@ -77,6 +77,29 @@ def test_whisper_gets_the_decoded_sound(tmp_path, monkeypatch):
     assert abs(result.duration - 2) < 0.1
 
 
+def test_pause_stops_after_a_piece_and_carries_on_later(tmp_path, monkeypatch):
+    path = tmp_path / "voice.wav"
+    write_tone(path, "wav", "pcm_s16le", seconds=4)
+    lengths = []
+
+    class Model:
+        def transcribe(self, audio, **options):
+            lengths.append(len(audio) / RATE)
+            pieces = [
+                SimpleNamespace(start=0.0, end=1.0, text=" One."),
+                SimpleNamespace(start=1.0, end=2.0, text=" Two."),
+            ]
+            return iter(pieces), SimpleNamespace(language="en")
+
+    monkeypatch.setattr(engine, "_load", lambda: (Model(), Model()))
+    first = engine.transcribe(str(path), batched=False, keep_going=lambda: False)
+    assert [s.text for s in first.segments] == ["One."] and first.stopped_at == 1.0
+    rest = engine.transcribe(str(path), batched=False, start_at=first.stopped_at)
+    assert abs(lengths[1] - 3) < 0.1  # only the part after the pause is written out
+    assert [(s.start, s.text) for s in rest.segments] == [(1.0, "One."), (2.0, "Two.")]
+    assert rest.stopped_at is None
+
+
 def test_unreadable_file_and_engine_trouble_say_different_things(tmp_path, monkeypatch):
     bad = tmp_path / "x.webm"
     bad.write_text("nope")

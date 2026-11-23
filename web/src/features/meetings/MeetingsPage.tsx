@@ -5,7 +5,7 @@ import { Button, ErrorState, LoadingState, PageHeader, Tag, useToast } from "../
 import { api, errorMessage } from "../../lib/api";
 import { dayShort, todayString } from "../../lib/format";
 import { plural, useT } from "../../lib/i18n";
-import { lengthLabel, timeLeft, useMeetings, working, type MeetingSummary } from "../../lib/meetings";
+import { lengthLabel, stamp, timeLeft, useMeetings, working, type MeetingSummary } from "../../lib/meetings";
 import type { CalendarEvent } from "../../lib/tasks";
 import { LiveRecordCard } from "./LiveRecordCard";
 import { UploadCard } from "./UploadCard";
@@ -165,14 +165,29 @@ function MeetingCard({ meeting: m, onChooseAnother }: { meeting: MeetingSummary;
     }
   }
 
+  async function send(action: "pause" | "resume") {
+    setBusy(true);
+    try {
+      await api(`/meetings/${m.id}/${action}`, { method: "POST" });
+      await qc.invalidateQueries({ queryKey: ["meetings"] });
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (working(m.status)) {
     const current = stepOf(m);
     const left = timeLeft(m);
+    const canPause = m.status === "uploaded" || m.status === "transcribing";
     return (
       <article className="card meeting-card" aria-busy="true">
         <div className="meeting-card__head">
           <h2 className="card__title">{m.title}</h2>
-          <Tag tone="info">{m.status === "uploading" ? t("Uploading") : m.status === "uploaded" ? t("Waiting its turn") : left ? t("Working on it · {left}", { left }) : t("Working on it")}</Tag>
+          <Tag tone="info">
+            {m.pauseRequested ? t("Pausing…") : m.status === "uploading" ? t("Uploading") : m.status === "uploaded" ? t("Waiting its turn") : left ? t("Working on it · {left}", { left }) : t("Working on it")}
+          </Tag>
         </div>
         <ol className="steps-3" aria-label={t("Progress")}>
           {STEPS.map((label, i) => {
@@ -194,9 +209,51 @@ function MeetingCard({ meeting: m, onChooseAnother }: { meeting: MeetingSummary;
           })}
         </ol>
         <p className="small muted">
-          {m.status === "uploaded" ? `${t("Boost works on one recording at a time. This one starts when the one before it is done.")} ` : ""}
-          {t("You can leave this page. Boost will let you know when it's ready.")}
+          {m.pauseRequested ? (
+            t("Boost will stop after the part it's working on and keep what's done.")
+          ) : (
+            <>
+              {m.status === "uploaded" ? `${t("Boost works on one recording at a time. This one starts when the one before it is done.")} ` : ""}
+              {t("You can leave this page. Boost will let you know when it's ready.")}
+            </>
+          )}
         </p>
+        {canPause && (
+          <div className="row">
+            {m.pauseRequested ? (
+              <Button onClick={() => send("resume")} busy={busy} busyLabel={t("Starting…")}>
+                {t("Keep going")}
+              </Button>
+            ) : (
+              <Button onClick={() => send("pause")} busy={busy} busyLabel={t("Pausing…")}>
+                {t("Pause")}
+              </Button>
+            )}
+          </div>
+        )}
+      </article>
+    );
+  }
+
+  if (m.status === "paused") {
+    return (
+      <article className="card meeting-card">
+        <div className="meeting-card__head">
+          <h2 className="card__title">{m.title}</h2>
+          <Tag>{t("Paused")}</Tag>
+        </div>
+        <p>
+          {m.resumeFrom && m.durationSec ? t("Paused at {at} of {length}.", { at: stamp(m.resumeFrom), length: stamp(m.durationSec) }) : t("Paused.")}{" "}
+          {t("What's done so far is kept. Resume any time, even after signing out.")}
+        </p>
+        <div className="row">
+          <Button onClick={() => send("resume")} busy={busy} busyLabel={t("Starting…")}>
+            {t("Resume")}
+          </Button>
+          <Link to={`/meetings/${m.id}`} className="small">
+            {t("Open")}
+          </Link>
+        </div>
       </article>
     );
   }

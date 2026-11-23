@@ -114,6 +114,16 @@ def retry(meeting_id: str, meetings: Meetings = Depends(meetings_for)):
     return meetings.retry(meeting_id)
 
 
+@router.post("/{meeting_id}/pause", response_model=Meeting)
+def pause(meeting_id: str, meetings: Meetings = Depends(meetings_for)):
+    return meetings.pause(meeting_id)
+
+
+@router.post("/{meeting_id}/resume", response_model=Meeting)
+def resume(meeting_id: str, meetings: Meetings = Depends(meetings_for)):
+    return meetings.resume(meeting_id)
+
+
 @router.post("/{meeting_id}/notes", response_model=Meeting)
 def remake_notes(meeting_id: str, meetings: Meetings = Depends(meetings_for)):
     return meetings.remake_notes(meeting_id)

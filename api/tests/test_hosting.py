@@ -21,7 +21,7 @@ def quick_meetings(monkeypatch):
     monkeypatch.setattr(meetings, "submit", lambda kind, fn, *args: fn(*args))
     seen = {}
 
-    def fake_transcribe(path, on_progress=None, batched=True, on_start=None):
+    def fake_transcribe(path, on_progress=None, batched=True, on_start=None, **_):
         seen["path"] = path
         seen["bytes"] = Path(path).read_bytes()
         return Transcript(SPOKEN, 12.0, "en")
@@ -268,7 +268,8 @@ def test_the_website_is_served_with_the_api(tmp_path, monkeypatch, store):
     config = client.get("/api/web-config.js")
     assert config.headers["content-type"].startswith("application/javascript")
     assert '"apiKey": "web-key"' in config.text and '"useEmulators": false' in config.text
-    assert f'"idleMinutes": {get_settings().idle_sign_out_minutes}' in config.text  # the sign-out time reaches the website
+    minutes = get_settings().idle_sign_out_minutes
+    assert f'"idleMinutes": {minutes}' in config.text  # the sign-out time reaches the website
     shutil.rmtree(site)
 
 

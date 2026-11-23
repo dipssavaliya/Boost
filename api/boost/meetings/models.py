@@ -4,7 +4,7 @@ from pydantic import Field
 
 from ..common.model import ApiModel
 
-MeetingStatus = Literal["uploading", "uploaded", "transcribing", "notes", "ready", "failed"]
+MeetingStatus = Literal["uploading", "uploaded", "transcribing", "paused", "notes", "ready", "failed"]
 ToneLabel = Literal["directive", "constructive", "joking", "supportive", "information"]
 
 
@@ -46,6 +46,10 @@ class MeetingSummary(ApiModel):
     date: str
     status: MeetingStatus
     progress: int = 0
+    # The student pressed Pause; Boost stops after the piece it is on.
+    pause_requested: bool = False
+    # Where a paused recording carries on from, in seconds.
+    resume_from: float | None = None
     error: str | None = None
     duration_sec: float | None = None
     people_count: int | None = None

@@ -107,6 +107,7 @@ function Notes({ meeting: m }: { meeting: Meeting }) {
       )}
       <AboutCard meeting={m} />
       {working(m.status) && <Working meeting={m} />}
+      {m.status === "paused" && <Paused meeting={m} />}
       {m.status === "failed" && <Failed meeting={m} />}
       {(m.status === "ready" || m.paragraphs.length > 0) && (
         <div className="notes-layout">
@@ -126,17 +127,56 @@ function Notes({ meeting: m }: { meeting: Meeting }) {
 }
 
 function Working({ meeting: m }: { meeting: Meeting }) {
+  const change = useMeetingChange(m.id);
   const left = timeLeft(m);
+  const canPause = m.status === "uploaded" || m.status === "transcribing";
   const label =
     m.status === "notes" ? tr("Writing the notes and action items") : m.status === "transcribing" ? tr("Turning speech into text") : m.status === "uploading" ? tr("Uploading") : tr("Waiting to start");
   return (
     <div className="card stack-sm" aria-busy="true">
       <p className="strong">
-        {left ? tr("Boost is working on this recording · {left} left.", { left }) : tr("Boost is working on this recording.")}
+        {m.pauseRequested ? tr("Pausing…") : left ? tr("Boost is working on this recording · {left} left.", { left }) : tr("Boost is working on this recording.")}
       </p>
       <ProgressBar value={m.status === "notes" ? 100 : m.progress} label={label} />
-      <p className="small muted">{tr("You can leave this page. Boost will let you know when it's ready.")}</p>
+      <p className="small muted">
+        {m.pauseRequested ? tr("Boost will stop after the part it's working on and keep what's done.") : tr("You can leave this page. Boost will let you know when it's ready.")}
+      </p>
+      {canPause && (
+        <div className="row">
+          {m.pauseRequested ? (
+            <Button size="sm" busy={change.isPending} busyLabel={tr("Starting…")} onClick={() => change.mutate({ path: "/resume", method: "POST" })}>
+              {tr("Keep going")}
+            </Button>
+          ) : (
+            <Button size="sm" busy={change.isPending} busyLabel={tr("Pausing…")} onClick={() => change.mutate({ path: "/pause", method: "POST" })}>
+              {tr("Pause")}
+            </Button>
+          )}
+        </div>
+      )}
+      {change.isError && (
+        <p className="small" role="alert">
+          {errorMessage(change.error)}
+        </p>
+      )}
     </div>
+  );
+}
+
+function Paused({ meeting: m }: { meeting: Meeting }) {
+  const change = useMeetingChange(m.id);
+  const at = m.resumeFrom && m.durationSec ? tr("Paused at {at} of {length}.", { at: stamp(m.resumeFrom), length: stamp(m.durationSec) }) : tr("Paused.");
+  return (
+    <Notice
+      title={tr("This recording is paused")}
+      action={
+        <Button size="sm" busy={change.isPending} busyLabel={tr("Starting…")} onClick={() => change.mutate({ path: "/resume", method: "POST" })}>
+          {tr("Resume")}
+        </Button>
+      }
+    >
+      {change.isError ? errorMessage(change.error) : `${at} ${tr("What's done so far is kept. Resume any time, even after signing out.")}`}
+    </Notice>
   );
 }
 

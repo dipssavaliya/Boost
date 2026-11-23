@@ -159,8 +159,11 @@ def tidy_old_data(store: Store, uid: str, profile: dict, moment: datetime) -> in
     removed = 0
     limit = iso(moment - timedelta(days=privacy.transcripts_days))
     for meeting in store.query(f"users/{uid}/meetings"):
-        if meeting.get("paragraphs") and meeting.get("createdAt", "") < limit:
-            store.update(f"users/{uid}/meetings/{meeting['id']}", {"paragraphs": [], "transcriptRemovedAt": iso()})
+        if (meeting.get("paragraphs") or meeting.get("partial")) and meeting.get("createdAt", "") < limit:
+            store.update(
+                f"users/{uid}/meetings/{meeting['id']}",
+                {"paragraphs": [], "partial": None, "resumeFrom": None, "transcriptRemovedAt": iso()},
+            )
             removed += 1
     limit = iso(moment - timedelta(days=privacy.captures_days))
     deleted_before = iso(moment - KEEP_DELETED)
