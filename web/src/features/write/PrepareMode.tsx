@@ -9,6 +9,7 @@ import { useT } from "../../lib/i18n";
 import type { CalendarData, CalendarEvent } from "../../lib/tasks";
 import { ChangeBox, Chips, ChooseOrType, GrowingText, readerName, ResultCard, roleName, useAudiences, VoiceButton, WriteError } from "./parts";
 import type { ModeProps } from "./shared";
+import { useWriteFiles, WriteFiles } from "./WriteFiles";
 
 const WORRIES = [
   { value: "hard-questions", label: "Hard questions" },
@@ -109,6 +110,7 @@ export function PrepareMode({ aiOn, onCopyable, start }: ModeProps) {
   const qc = useQueryClient();
   const audiences = useAudiences();
   const [who, setWho] = useState(start?.audience ?? "My manager");
+  const files = useWriteFiles(aiOn);
   const [about, setAbout] = useState(start?.goal ?? "");
   const [when, setWhen] = useState("");
   const [worries, setWorries] = useState<string[]>([]);
@@ -138,6 +140,7 @@ export function PrepareMode({ aiOn, onCopyable, start }: ModeProps) {
     mutationFn: ({ instruction, fresh }: { instruction?: string; fresh?: boolean }) =>
       writeWithBoost({
         mode: "prepare",
+        context: files.context,
         audience: who.trim() || null,
         goal: about.trim() || null,
         when: when.trim() || null,
@@ -208,7 +211,8 @@ export function PrepareMode({ aiOn, onCopyable, start }: ModeProps) {
         </div>
         <ChooseOrType id="prep-when" label={t("When?")} options={upcoming.map((u) => u.label)} value={when} onChange={setWhen} placeholder={t("For example: Thursday at 2:00 pm")} />
         <Chips legend={t("What worries you? (optional)")} options={WORRIES} value={worries} onChange={setWorries} multi own={ownWorry} onOwn={setOwnWorry} ownLabel={t("Or type your own worry")} />
-        <Button type="submit" variant="primary" className="btn--block" disabled={!aiOn || !about.trim()} busy={write.isPending && Boolean(write.variables?.fresh)} busyLabel={t("Making your plan…")}>
+        <WriteFiles files={files} />
+        <Button type="submit" variant="primary" className="btn--block" disabled={!aiOn || !about.trim() || files.notes.reading} busy={write.isPending && Boolean(write.variables?.fresh)} busyLabel={t("Making your plan…")}>
           {t("Make my plan")}
         </Button>
       </form>

@@ -349,7 +349,7 @@ function ReportCard({ onShared }: { onShared: (r: SharedReport) => void }) {
       {status && <p className="small tone-done" role="status">{status}</p>}
       {!mentorFirst && (
         <p className="small muted">
-          {t("To send reports straight to your mentor,")} <Link to="/settings/privacy#mentor">{t("connect them in Settings")}</Link>.
+          {t("To send reports straight to your mentor,")} <Link to="/my-mentor">{t("connect them under My mentor")}</Link>.
         </p>
       )}
     </section>

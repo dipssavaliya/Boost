@@ -190,6 +190,30 @@
 .subnav__heading {
   margin: var(--space-3) 0 0 0.6rem;
 }
+.subnav__row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.subnav__row .subnav__link {
+  flex: 1;
+  min-width: 0;
+}
+.subnav__delete,
+.task-row__delete {
+  flex: none;
+}
+.subnav__delete {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+.task-row__delete {
+  margin-top: -0.45rem;
+}
+.subnav__delete:hover:not(:disabled),
+.task-row__delete:hover:not(:disabled) {
+  color: var(--danger);
+}
 .subnav__add {
   justify-self: start;
   margin-left: 0.6rem;
@@ -1607,6 +1631,7 @@ a.task-row__title:hover {
 
 .settings-layout {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
 }
@@ -2892,19 +2917,47 @@ a.task-row__title:hover {
   border-color: var(--accent);
   color: var(--ink);
 }
-.photo-read {
-  display: flex;
-  gap: var(--space-4);
-  align-items: flex-start;
+/* Brain dump: several photos and PDFs, each with the words read from it. */
+.note-files {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.photo-read__thumb {
+.note-file {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--rule-width) solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.note-file__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.note-file__thumb {
   flex: none;
-  width: 6.5rem;
-  height: 7.5rem;
+  width: 3.25rem;
+  height: 3.75rem;
   object-fit: cover;
   border: var(--rule-width) solid var(--rule);
   border-radius: var(--radius-sm);
   background: var(--surface-sunk);
+}
+.note-file__thumb--doc {
+  display: grid;
+  place-items: center;
+  color: var(--ink-muted);
+}
+.note-file__about {
+  flex: 1;
+  min-width: 0;
+}
+.note-file__name {
+  overflow-wrap: anywhere;
 }
 .listen {
   display: flex;
@@ -4603,4 +4656,9 @@ button.cal-block {
 .task-captures__what {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* My mentor: one readable column. */
+.my-mentor {
+  max-width: 40rem;
 }

@@ -7,7 +7,7 @@ from difflib import SequenceMatcher
 
 from ..config import get_settings
 from ..errors import AppError
-from . import rules
+from . import pdf, rules
 from .gemini import AssistantUnavailable, ask_json
 
 VOICE = (
@@ -234,13 +234,29 @@ def meeting_notes(
 
 
 # ---------- Write with Boost ----------
+# Messages are written as the student, to people at work, so they get a voice of their own: natural and
+# human. Only the notes to the student ("reply") keep Boost's plain, literal voice.
+WRITER = (
+    "You help an intern write messages to the people they work with. Everything in the message must read as if "
+    "the intern wrote it themselves: natural, specific and human, like a thoughtful colleague, never like a "
+    "template or a chatbot. Use contractions (I'm, I'd, it's), everyday words, and a mix of short and longer "
+    'sentences. Match the tone asked for. Leave out stock phrases such as "I hope this email finds you well", '
+    '"I am writing to", "I want to ask for", "I wanted to reach out", "Thank you for reading this", '
+    '"Thank you for your understanding", "Please do not hesitate to", "Kindly", "Furthermore" and "Additionally". '
+    'The "reply" field is for the intern, not the reader: write it in plain, literal English, in short sentences, '
+    "with no idioms, kind and calm. Never shame, rush or judge. Always reply with JSON only, in exactly the shape "
+    "asked for."
+)
 TONE_WORDS = {
-    "direct": "polite and direct",
-    "warm": "warm and friendly",
-    "friendly": "friendly and relaxed",
+    "direct": "polite and direct: clear and to the point, still friendly, with no padding",
+    "warm": (
+        "warm and friendly: a kind opening line, a little context or thanks, the request asked gently "
+        '("Would it be possible...", "I was wondering if..."), and a friendly close'
+    ),
+    "friendly": "friendly and relaxed, like a quick note to a colleague you get on with",
     "neutral": "neutral and matter-of-fact",
-    "formal": "formal and professional",
-    "softer": "softer and gentle",
+    "formal": "formal and professional: courteous, full sentences, no slang",
+    "softer": "softer and gentle: tentative wording that leaves the reader room to say no",
 }
 LENGTH_WORDS = {
     "short": "short (2 to 4 sentences)",
@@ -254,7 +270,7 @@ TWEAKS = {
     "clearer": "Make it clearer: put the main point first and use simpler words.",
     "softer": "Make it softer and kinder, without losing the request.",
     "direct": "Make it more direct, still polite.",
-    "warmer": "Make it warmer and friendlier.",
+    "warmer": "Make it warmer and friendlier: a kind opening, gentler wording for the request, a friendly close.",
     "bullets": "Put the main points in a short bulleted list (lines starting with '- ').",
     "again": "Write a different version. Don't reuse the same sentences.",
 }
@@ -353,6 +369,11 @@ def _write_lines(data: dict, student_name: str) -> list[str]:
     if data.get("text"):
         label = {"rewrite": "The student's text", "reply": "The message they got"}.get(kind, "Notes from the student")
         lines.append(f'{label}:\n"""\n{data["text"]}\n"""')
+    if data.get("context"):
+        lines.append(
+            "Background from photos and PDFs the student added. Use it for facts, names and dates. Don't copy it "
+            f'out or mention the files:\n"""\n{data["context"]}\n"""'
+        )
     if data.get("previous"):
         lines.append(f'Your last version (change this one):\n"""\n{data["previous"]}\n"""')
     if data.get("tweak") in TWEAKS:
@@ -363,9 +384,12 @@ def _write_lines(data: dict, student_name: str) -> list[str]:
 
 
 COMMON = (
-    "Write in the student's voice, ready to send. Put the main point first. Don't over-apologise. Sign with the "
-    "student's first name if it fits the channel. Never invent facts, dates or names the student did not give; "
-    "use [brackets] for anything they need to fill in. "
+    "Write in the student's voice, ready to send. After a natural greeting, make the main point easy to find in "
+    "the first two or three sentences. Don't over-apologise. Greet the reader by name when the student gave one "
+    '("Hi Sam,"); otherwise use a plain greeting ("Hi,") rather than a placeholder. Sign off with the student\'s '
+    "first name when it fits the channel (usually for email, not for chat or text). Never invent facts, dates or "
+    "names the student did not give. If a detail is missing, write around it naturally. Use a [bracket] only when "
+    "the message can't work without that detail, and never for a name, a team or the company. "
 )
 TASKS = {
     "draft": (
@@ -403,7 +427,8 @@ TASKS = {
         '"sure": "sure"|"fairly sure"|"not sure", "note": string}, "draft": string, "whatBoostDid": [string]}',
     ),
     "prepare": (
-        "Help the student prepare to say this in person. Give an opening sentence, 2 to 4 short points to make, "
+        "Help the student prepare to say this in person. Write every line the way people really talk, with "
+        "contractions. Give an opening sentence, 2 to 4 short points to make, "
         "2 or 3 questions the other person might ask with a calm answer for each, one or two sentences to use if "
         "they need time to think, and the first thing the other person might say when the student starts (for a "
         'practice run). Also give "reply": one or two kind sentences to the student about the plan.',
@@ -419,7 +444,7 @@ def write(data: dict, student_name: str, mode: str) -> dict:
     kind = data["mode"] if data.get("mode") in TASKS else "draft"
     task, shape = TASKS[kind]
     prompt = "\n".join(_write_lines({**data, "mode": kind}, student_name)) + f"\n\n{task}\nReturn: {shape}"
-    raw = ask_json(VOICE, prompt, temperature=0.5)
+    raw = ask_json(WRITER, prompt, temperature=0.6)
     if not isinstance(raw, dict):
         raw = {}
     result: dict = {
@@ -513,3 +538,123 @@ def read_photo(image: bytes, mime: str, mode: str, kind: str = "notes") -> dict:
         out["app"] = _text(data.get("app"), 40) or None
         out["from"] = _text(data.get("from"), 80) or None
     return out
+
+
+# ---------- Several photos and PDFs of notes, for one brain dump ----------
+PDF_PAGES = 10
+FILE_LINES = 400
+FILE_CHARS = 8000
+# Gemini takes up to 20 MB in one request. Files travel base64-encoded, which adds a third, so one
+# request carries at most this much. Bigger sets are split into as few requests as fit.
+SEND_BYTES = 14 * 1024 * 1024
+
+# Whole sentences, so each can be shown in French too.
+PAGE_PROBLEMS = {
+    "bad_type": "Please use photos (JPG, PNG, WebP or HEIC) or PDFs.",
+    "too_big": "This file is too large. Please use one under 10 MB.",
+    "too_long": "This PDF has more than 10 pages. Please upload only the pages you need.",
+    "locked": "This PDF is protected with a password. Please save a copy without one.",
+    "unreadable": "Boost couldn't open this file. Please save it again and try once more.",
+    "helper_off": "Reading photos and scanned PDFs needs the AI helper.",
+    "partly": "Some pages of this PDF are scans. Reading them needs the AI helper.",
+}
+
+
+def _fill(result: dict, lines, read_by: str) -> None:
+    clean = [" ".join(str(x).split()) for x in lines or []]
+    clean = [x for x in clean if x][:FILE_LINES]
+    result.update(text="\n".join(clean)[:FILE_CHARS], lines=len(clean), read_by=read_by)
+
+
+def _batches(indexes: list[int], files: list[dict]) -> list[list[int]]:
+    """Files in their order, grouped so that no request is too big for the AI service."""
+    out: list[list[int]] = []
+    size = 0
+    for i in indexes:
+        if not out or size + len(files[i]["data"]) > SEND_BYTES:
+            out.append([])
+            size = 0
+        out[-1].append(i)
+        size += len(files[i]["data"])
+    return out
+
+
+def _read_with_ai(batch: list[int], files: list[dict], results: list[dict]) -> None:
+    listing = "; ".join(
+        f"file {n}: " + (f"a PDF with {results[i]['pages']} pages" if files[i]["kind"] == "pdf" else "a photo")
+        for n, i in enumerate(batch, 1)
+    )
+    prompt = (
+        f"These are {len(batch)} files of someone's notes, in this order ({listing}). The notes are often "
+        "handwritten. For each file, copy out the words exactly as written, one line per line in the notes, "
+        "page after page. Do not add, explain or fix anything, apart from obvious spelling. Skip doodles and "
+        'crossed-out words. Return: {"files": [{"lines": [string]}]}, with one entry per file, in the same '
+        'order. A file with no readable words gets {"lines": []}.'
+    )
+    try:
+        data = ask_json(
+            VOICE, prompt, temperature=0.1, timeout=120.0, images=[(files[i]["mime"], files[i]["data"]) for i in batch]
+        )
+    except AssistantUnavailable as exc:
+        for i in batch:
+            results[i].update(code=exc.code, problem=exc.message)
+        return
+    entries = data.get("files") if isinstance(data, dict) else None
+    if isinstance(entries, list) and len(entries) == len(batch):
+        for i, entry in zip(batch, entries, strict=True):
+            _fill(results[i], entry.get("lines") if isinstance(entry, dict) else entry, "ai")
+    elif len(batch) == 1:
+        _fill(results[batch[0]], data.get("lines") if isinstance(data, dict) else [], "ai")
+    else:
+        # The answer didn't line up with the files, so each is read on its own instead.
+        for i in batch:
+            _read_with_ai([i], files, results)
+
+
+def read_pages(files: list[dict], mode: str) -> list[dict]:
+    """The words in up to 5 photos and PDFs of notes, in order, for the student to check.
+
+    Each file is {"name", "kind": "photo" | "pdf", "mime", "data"}, plus "code" when it was turned away on
+    arrival. Typed PDFs are read here and need no AI. Photos and scanned PDFs go to the AI helper together,
+    usually in one request. Nothing is stored.
+    """
+    results = [
+        {"name": f["name"], "kind": f["kind"], "pages": 1, "text": "", "lines": 0, "read_by": None} for f in files
+    ]
+
+    def turn_away(i: int, code: str) -> None:
+        results[i].update(code=code, problem=PAGE_PROBLEMS[code])
+
+    for_ai: list[int] = []
+    for i, f in enumerate(files):
+        if f.get("code"):
+            turn_away(i, f["code"])
+            continue
+        if not f["data"]:
+            turn_away(i, "unreadable")
+            continue
+        if f["kind"] == "pdf":
+            try:
+                pages, texts = pdf.read_pdf(f["data"], PDF_PAGES)
+            except pdf.PdfProblem as problem:
+                results[i]["pages"] = problem.pages
+                turn_away(i, problem.code)
+                continue
+            results[i]["pages"] = pages
+            if all(pdf.typed(x) for x in texts):
+                _fill(results[i], [line for x in texts for line in x.splitlines()], "pdf")
+                continue
+            if mode != "ai":
+                typed_lines = [line for x in texts if pdf.typed(x) for line in x.splitlines()]
+                if typed_lines:
+                    _fill(results[i], typed_lines, "pdf")
+                turn_away(i, "partly" if typed_lines else "helper_off")
+                continue
+        elif mode != "ai":
+            turn_away(i, "helper_off")
+            continue
+        for_ai.append(i)
+
+    for batch in _batches(for_ai, files):
+        _read_with_ai(batch, files, results)
+    return results

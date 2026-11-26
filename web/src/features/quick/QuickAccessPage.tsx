@@ -11,6 +11,7 @@ import { useT } from "../../lib/i18n";
 import { usePreferences } from "../../lib/preferences";
 import { usePlan } from "../../lib/tasks";
 import { ClashDialog, clashFor, useAddTime, type Clash } from "../focus/AddTime";
+import { StartFocusDialog } from "../focus/StartFocusDialog";
 import { PAUSE_KEY_LABEL, usePauseKey } from "./usePauseKey";
 
 /** Opens the small quick access window: what's now, the timer, and capture. */
@@ -31,6 +32,7 @@ export function QuickAccessPage() {
   const focus = useFocus();
   const action = useFocusAction();
   const [clash, setClash] = useState<Clash | null>(null);
+  const [starting, setStarting] = useState(false);
   const { add } = useAddTime();
   const plan = usePlan("today");
   const current = focus.data?.current && focus.data.current.state !== "finished" ? focus.data.current : null;
@@ -113,6 +115,10 @@ export function QuickAccessPage() {
         <section className="quick__now quick__now--next">
           <p className="strong">{t("Nothing is running")}</p>
           <p className="small muted">{t("Pick something from today's plan, or start a simple timer.")}</p>
+          <Button icon="play" onClick={() => setStarting(true)}>
+            {t("Start a focus timer")}
+          </Button>
+          {starting && <StartFocusDialog stay onClose={() => setStarting(false)} />}
         </section>
       )}
 
@@ -131,7 +137,7 @@ export function QuickAccessPage() {
               <span>
                 <Icon name={current.state === "paused" ? "play" : "pause"} size={20} /> {current.state === "paused" ? t("Resume timer") : t("Pause timer")}
               </span>
-              <kbd>{PAUSE_KEY_LABEL}</kbd>
+              <kbd>{t(PAUSE_KEY_LABEL)}</kbd>
             </button>
           </li>
         )}

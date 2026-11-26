@@ -120,6 +120,7 @@ class Profile(ApiModel):
     job_title: str | None = None
     time_zone: str = "America/Toronto"
     welcome_done: bool = False
+    tour_done: bool = False  # finished or turned down the tour of the screens
     preferences: Preferences = Preferences()
     sounds: Sounds = Sounds()
     body_reminders: BodyReminders = BodyReminders()
@@ -168,6 +169,13 @@ class ProfileChange(ApiModel):
         if value is not None and not is_valid_zone(value):
             raise ValueError("Pick a time zone from the list.")
         return value
+
+
+class MentorStart(ApiModel):
+    """A new account made as a mentor or manager. The code is the intern's code or Sapphire's mentor code;
+    none is needed when an intern invited this email address."""
+
+    code: str | None = Field(default=None, max_length=64)
 
 
 class TodayCardsChange(ApiModel):

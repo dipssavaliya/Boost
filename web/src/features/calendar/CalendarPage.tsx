@@ -10,6 +10,7 @@ import { keys, listColour, listName, taskMinutes, useLists, useSummary, useTaskM
 import { connectionsKey, useConnections } from "../settings/CalendarsSettings";
 import { EVENT_ICONS, EventForm, EventPreview } from "./EventDialogs";
 import { QuickTaskDialog } from "./QuickTaskDialog";
+import { TaskPreview, type TaskPick } from "./TaskPreview";
 
 type Mode = "day" | "week" | "month";
 
@@ -248,6 +249,7 @@ function BlockCard({
   first,
   selected,
   onSelect,
+  onPickTask,
   onDragStart,
   spot = { left: 0, width: 100, z: 1 },
 }: {
@@ -256,6 +258,7 @@ function BlockCard({
   first: number;
   selected: boolean;
   onSelect: (e: CalendarEvent) => void;
+  onPickTask: (pick: TaskPick) => void;
   onDragStart: (task: Task) => void;
   spot?: Spot;
 }) {
@@ -324,6 +327,12 @@ function BlockCard({
       style={style}
       title={[task.title, range(block.start, block.end), ...meta].join(" · ")}
       aria-label={t("{title}, {time}", { title: task.title, time: range(block.start, block.end) }) + (done ? `, ${t("done")}` : "")}
+      aria-haspopup="dialog"
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; // opening it in a new tab still works
+        e.preventDefault();
+        onPickTask({ task, when: `${dayLong(day)} · ${range(block.start, block.end)}` });
+      }}
       draggable={!done}
       onDragStart={(e) => {
         e.dataTransfer.setData("text/plain", task.id);
@@ -344,6 +353,7 @@ function DayColumns({
   wide,
   selected,
   onSelect,
+  onPickTask,
   onDrop,
   onDragStart,
   onPickSlot,
@@ -353,6 +363,7 @@ function DayColumns({
   wide: boolean;
   selected: string | null;
   onSelect: (e: CalendarEvent) => void;
+  onPickTask: (pick: TaskPick) => void;
   onDrop: (day: string, minute: number) => void;
   onDragStart: (t: Task) => void;
   onPickSlot: (day: string, minute: number) => void;
@@ -434,6 +445,12 @@ function DayColumns({
                       className={`cal-chip cal-chip--task cat-bg--${listColour(lists, task)}`}
                       title={t("{title}, {details}. Drag it onto a time, or open it to pick one.", { title: task.title, details: meta })}
                       aria-label={t("{title}, {details}", { title: task.title, details: meta })}
+                      aria-haspopup="dialog"
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                        e.preventDefault();
+                        onPickTask({ task, when: `${dayLong(d.day)} · ${meta}` });
+                      }}
                       draggable
                       onDragStart={(e) => {
                         e.dataTransfer.setData("text/plain", task.id);
@@ -508,6 +525,7 @@ function DayColumns({
                 first={first}
                 selected={Boolean(b.event && b.event.id === selected)}
                 onSelect={onSelect}
+                onPickTask={onPickTask}
                 onDragStart={onDragStart}
                 spot={spots.get(b.key)}
               />
@@ -594,6 +612,7 @@ export function CalendarPage() {
   const [scheduling, setScheduling] = useState<Task | null>(null);
   const [placed, setPlaced] = useState<Placed | null>(null);
   const [selected, setSelected] = useState<CalendarEvent | null>(null);
+  const [picked, setPicked] = useState<TaskPick | null>(null);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
   // A time picked by clicking empty space on the calendar: a quick task form, or an event form instead.
@@ -753,6 +772,7 @@ export function CalendarPage() {
             wide={mode === "day"}
             selected={selected?.id ?? null}
             onSelect={setSelected}
+            onPickTask={setPicked}
             onDrop={drop}
             onDragStart={setDragging}
             onPickSlot={(day, minute) => setSlot({ day, minute })}
@@ -760,6 +780,7 @@ export function CalendarPage() {
         )}
       </div>
       <EventPreview event={selected} onClose={() => setSelected(null)} onEdit={(e) => (setSelected(null), setEditing(e))} />
+      <TaskPreview pick={picked} onClose={() => setPicked(null)} />
       <QuickTaskDialog
         slot={slot}
         onClose={() => setSlot(null)}

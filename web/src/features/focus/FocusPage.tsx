@@ -223,7 +223,7 @@ function NothingRunning({ aside }: { aside: FocusTimer[] }) {
     e.preventDefault();
     if (!Number.isInteger(minutes) || minutes < 1 || minutes > 480) return setProblem(t("Type a number of minutes from 1 to {n}.", { n: 480 }));
     setProblem(null);
-    action.mutate({ kind: "start", title, minutes });
+    action.mutate({ kind: "start", title: title.trim() || t("Focus time"), minutes });
   }
 
   return (
@@ -268,7 +268,7 @@ function NothingRunning({ aside }: { aside: FocusTimer[] }) {
       )}
       <form className="row" onSubmit={submit} style={{ alignItems: "flex-end" }}>
         <div style={{ flex: "1 1 14rem" }}>
-          <TextField label={t("What are you focusing on?")} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
+          <TextField label={t("What are you focusing on?")} optional placeholder={t("Focus time")} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} />
         </div>
         <div className="field">
           <label className="field__label" htmlFor="free-minutes">
@@ -313,7 +313,7 @@ function NothingRunning({ aside }: { aside: FocusTimer[] }) {
             />
           </div>
         )}
-        <Button type="submit" variant="primary" icon="play" disabled={!title.trim()} busy={action.isPending}>
+        <Button type="submit" variant="primary" icon="play" busy={action.isPending}>
           {t("Start focus")}
         </Button>
       </form>

@@ -10,12 +10,14 @@ from ..config import get_settings
 from ..errors import BadRequest, NotFound
 from ..files import storage
 from ..meetings.service import clear_uploads
+from ..mentoring.links import connect_with_code, has_invite, intern_code
 from ..store import Store, get_store
 from .models import (
     BodyReminders,
     Device,
     DeviceIn,
     FocusSettings,
+    MentorStart,
     NotificationSettings,
     Preferences,
     Privacy,
@@ -44,14 +46,19 @@ def _check_mentor_code(code: str | None) -> None:
             "Mentor accounts aren't set up on this Boost server yet. Please ask Sapphire.",
             "mentor_not_set_up",
         )
-    typed = (code or "").strip().upper()
-    if not typed:
+    if not (code or "").strip():
         raise BadRequest("Please type the mentor code Sapphire gave you.", "mentor_code_needed")
-    if not any(secrets.compare_digest(typed.encode(), ok.encode()) for ok in accepted):
+    if not _sapphire_code(code):
         raise BadRequest(
             "That mentor code isn't right. Check it, or ask Sapphire for your code.",
             "bad_mentor_code",
         )
+
+
+def _sapphire_code(code: str | None) -> bool:
+    typed = (code or "").strip().upper()
+    accepted = get_settings().mentor_code_list
+    return bool(typed) and any(secrets.compare_digest(typed.encode(), ok.encode()) for ok in accepted)
 
 
 @router.patch("", response_model=Profile)
@@ -67,6 +74,41 @@ def change_profile(change: ProfileChange, user: CurrentUser = Depends(current_us
         changes["aiHelperChangedAt"] = iso()
     if changes:
         store.update(profile_path(user.uid), changes)
+    return load_profile(store, user)
+
+
+@router.post("/mentor", response_model=Profile)
+def start_as_mentor(data: MentorStart, user: CurrentUser = Depends(current_user), store: Store = Depends(get_store)):
+    """Right after someone makes their account as a mentor or manager. Nothing is saved when the code doesn't
+    work, so the website can remove the new sign-in and let them try again."""
+    code = (data.code or "").strip()
+    found = intern_code(store, code) if code else None
+    if found and found[1].get("studentId") == user.uid:
+        found = None
+    if found or (code and _sapphire_code(code)):
+        how = "invite" if found else "code"
+    elif not code and user.email and has_invite(store, user.email):
+        how = "invite"
+    elif (store.get(profile_path(user.uid)) or {}).get("role") == "mentor":
+        how = None
+    elif code:
+        raise BadRequest(
+            "That code doesn't work. Check it with your intern or with Sapphire. "
+            "An intern's code works once, for 7 days.",
+            "bad_code",
+        )
+    else:
+        raise BadRequest(
+            "Please type the code from your intern or from Sapphire. If an intern invited you by email, "
+            "use the email address they used.",
+            "mentor_code_needed",
+        )
+    profile = load_profile(store, user)  # made here when it's new: an invited email already starts as a mentor
+    if how and profile.role != "mentor":
+        store.update(profile_path(user.uid), {"role": "mentor", "mentorVerified": how, "mentorVerifiedAt": iso()})
+        profile = load_profile(store, user)
+    if found:
+        connect_with_code(store, user, profile, *found)
     return load_profile(store, user)
 
 
@@ -124,6 +166,13 @@ def change_today_cards(
 def welcome_done(user: CurrentUser = Depends(current_user), store: Store = Depends(get_store)):
     load_profile(store, user)
     store.update(profile_path(user.uid), {"welcomeDone": True})
+    return load_profile(store, user)
+
+
+@router.post("/tour-done", response_model=Profile)
+def tour_done(user: CurrentUser = Depends(current_user), store: Store = Depends(get_store)):
+    load_profile(store, user)
+    store.update(profile_path(user.uid), {"tourDone": True})
     return load_profile(store, user)
 
 

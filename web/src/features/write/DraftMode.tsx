@@ -5,6 +5,7 @@ import { useSavedDraft, writeWithBoost, type Channel, type Tweak, type WriteLeng
 import { useT } from "../../lib/i18n";
 import { ChangeBox, Chips, ChooseOrType, Decide, Discarded, GrowingText, LengthPicker, phaseLabel, ResultCard, useAudiences, useCopy, useKeep, WhatBoostDid, WriteError } from "./parts";
 import { CHANNELS, type ModeProps } from "./shared";
+import { useWriteFiles, WriteFiles } from "./WriteFiles";
 
 const TONES: { value: WriteTone; label: string }[] = [
   { value: "friendly", label: "Friendly" },
@@ -121,6 +122,7 @@ export function DraftMode({ aiOn, onCopyable, start }: ModeProps) {
   const keep = useKeep("draft");
   const goalRef = useRef<HTMLTextAreaElement>(null);
   const [goal, setGoal] = useState(start?.goal ?? "");
+  const files = useWriteFiles(aiOn);
   const [audience, setAudience] = useState(start?.audience ?? "My team");
   const [channel, setChannel] = useState<Channel>("email");
   const [tone, setTone] = useState<WriteTone>("friendly");
@@ -149,6 +151,7 @@ export function DraftMode({ aiOn, onCopyable, start }: ModeProps) {
     mutationFn: ({ tweak, instruction, fresh }: { tweak?: Tweak; instruction?: string; fresh?: boolean }) =>
       writeWithBoost({
         mode: "draft",
+        context: files.context,
         channel,
         audience: audience.trim() || null,
         goal: goal.trim() || null,
@@ -224,7 +227,8 @@ export function DraftMode({ aiOn, onCopyable, start }: ModeProps) {
         </div>
         <Chips legend={t("Tone")} options={TONES} value={toneWords.trim() ? [] : [tone]} onChange={(v) => v[0] && (setTone(v[0]), setToneWords(""))} own={toneWords} onOwn={setToneWords} ownLabel={t("Or describe the tone yourself")} />
         <LengthPicker value={length} onChange={setLength} own={lengthWords} onOwn={setLengthWords} />
-        <Button type="submit" variant="primary" className="btn--block" disabled={!aiOn || (!goal.trim() && !points?.length)} busy={write.isPending && Boolean(write.variables?.fresh)} busyLabel={t("Writing…")}>
+        <WriteFiles files={files} />
+        <Button type="submit" variant="primary" className="btn--block" disabled={!aiOn || (!goal.trim() && !points?.length) || files.notes.reading} busy={write.isPending && Boolean(write.variables?.fresh)} busyLabel={t("Writing…")}>
           {t("Write a draft")}
         </Button>
       </form>

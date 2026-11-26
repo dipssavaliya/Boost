@@ -1383,3 +1383,57 @@ svg.icon {
 .status-note--plain .status-note__text {
   flex: 0 1 auto;
 }
+
+/* ---------- Tour of the screens ------------------------------------------------------------- */
+
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+.tour--plain {
+  background: rgb(10 18 24 / 0.55);
+}
+/* A clear window over the part of the menu being shown; everything else is dimmed. */
+.tour__spot {
+  position: fixed;
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 200vmax rgb(10 18 24 / 0.55);
+  outline: 3px solid var(--highlight);
+  outline-offset: 2px;
+  pointer-events: none;
+  transition: top var(--duration) ease, left var(--duration) ease, width var(--duration) ease, height var(--duration) ease;
+}
+:root[data-theme="dark"] .tour__spot {
+  outline-color: var(--accent);
+}
+.tour__card {
+  position: fixed;
+  display: grid;
+  gap: var(--space-3);
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  padding: var(--space-5);
+  border: var(--rule-width) solid var(--rule);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  transition: top var(--duration) ease, left var(--duration) ease;
+}
+.tour__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: calc(var(--space-2) * -1);
+}
+.tour__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}

@@ -8,6 +8,7 @@ import { useT } from "../../lib/i18n";
 import type { Task } from "../../lib/tasks";
 import { ChangeBox, Chips, Decide, Discarded, GrowingText, phaseLabel, ResultCard, useCopy, useKeep, WhatBoostDid, WriteError } from "./parts";
 import type { ModeProps } from "./shared";
+import { useWriteFiles, WriteFiles } from "./WriteFiles";
 
 const ANSWERS: { value: ReplyAnswer; label: string }[] = [
   { value: "yes", label: "Yes" },
@@ -49,6 +50,7 @@ export function ReplyMode({ aiOn, onCopyable, start }: ModeProps) {
   const keep = useKeep("reply");
   const fileRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(start?.text ?? "");
+  const files = useWriteFiles(aiOn);
   const [shot, setShot] = useState<{ url: string; app: string | null } | null>(null);
   const [answer, setAnswer] = useState<ReplyAnswer[]>(["yes"]);
   const [answerWords, setAnswerWords] = useState("");
@@ -89,6 +91,7 @@ export function ReplyMode({ aiOn, onCopyable, start }: ModeProps) {
     mutationFn: ({ instruction, fresh }: { instruction?: string; fresh?: boolean }) =>
       writeWithBoost({
         mode: "reply",
+        context: files.context,
         channel: "email",
         text: text.trim(),
         audience: from,
@@ -202,7 +205,8 @@ export function ReplyMode({ aiOn, onCopyable, start }: ModeProps) {
           ownLabel={t("Or type your own answer")}
         />
         <Chips legend={t("Tone")} options={TONES} value={toneWords.trim() ? [] : [tone]} onChange={(v) => v[0] && (setTone(v[0]), setToneWords(""))} own={toneWords} onOwn={setToneWords} ownLabel={t("Or describe the tone yourself")} />
-        <Button type="submit" variant="primary" className="btn--block" disabled={!aiOn || !text.trim()} busy={write.isPending && Boolean(write.variables?.fresh)} busyLabel={t("Writing…")}>
+        <WriteFiles files={files} />
+        <Button type="submit" variant="primary" className="btn--block" disabled={!aiOn || !text.trim() || files.notes.reading} busy={write.isPending && Boolean(write.variables?.fresh)} busyLabel={t("Writing…")}>
           {t("Write my reply")}
         </Button>
       </form>

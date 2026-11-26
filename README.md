@@ -108,9 +108,15 @@ speech to text runs on Boost's own server with Whisper.
 
 ## Mentors
 
-An intern connects a mentor in **Settings → Privacy → Mentor**, either by email invite or with a short code
-(**Make a code**). The mentor signs in, presses **Connect a student with a code**, and from then on sees only
-what the intern sends: shared weekly reports and whether a suggested task was accepted.
+An intern connects a mentor in **My mentor** (in the menu), either by email invite or with a short code
+(**Make a code**). Mentors are mentors from the moment they make their account:
+
+- Someone an intern invited by email starts as a mentor, with no code.
+- On **Create an account**, choosing **A mentor or manager** asks for the intern's code or Sapphire's mentor
+  code. With an intern's code, the two are connected straight away.
+
+A mentor who already has an account presses **Connect a student with a code**. From then on the mentor sees
+only what the intern sends: shared weekly reports and whether a suggested task was accepted.
 
 ## Language, phones and quick access
 
@@ -118,7 +124,7 @@ what the intern sends: shared weekly reports and whether a suggested task was ac
 - On a phone, Boost shows a bottom bar. Add it to the home screen from the browser menu; pressing and holding
   its icon offers Capture, Today, Start my next task and Quick access.
 - **Settings → Reminders → Quick access** opens a small window with what's on now, the timer and Capture.
-  **Ctrl ⇧ Space** captures a thought and **Ctrl ⇧ P** pauses or restarts the timer on any Boost screen.
+  **Ctrl + Shift + Space** captures a thought and **Ctrl + Shift + P** pauses or restarts the timer on any Boost screen (Cmd instead of Ctrl on a Mac).
 
 ## Trying a meeting recording
 

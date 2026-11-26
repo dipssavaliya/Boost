@@ -30,7 +30,8 @@ class Tasks:
     # ---------- lists ----------
     def lists(self) -> list[TaskList]:
         docs = self.store.query(self._lists())
-        if not docs:
+        # The four starting lists are made once. A student who deleted every list keeps it that way.
+        if not docs and not (self.store.get(f"users/{self.uid}") or {}).get("listsChanged"):
             for i, (key, name) in enumerate(BUILT_IN_LISTS):
                 docs.append(
                     self.store.set(f"{self._lists()}/{key}", {"name": name, "colour": key, "order": i, "builtIn": True})
@@ -49,12 +50,18 @@ class Tasks:
             raise NotFound("list")
         return TaskList.model_validate(doc)
 
-    def remove_list(self, list_id: str) -> None:
+    def remove_list(self, list_id: str, with_tasks: bool = False) -> None:
+        """Its tasks stay, without a list, unless the student chose to delete them too."""
+        self.lists()
         if self.store.get(f"{self._lists()}/{list_id}") is None:
             raise NotFound("list")
         for doc in self.store.query(self._tasks(), [("listId", "==", list_id)]):
-            self.store.update(f"{self._tasks()}/{doc['id']}", {"listId": None})
+            if with_tasks:
+                self.delete(doc["id"])
+            else:
+                self.store.update(f"{self._tasks()}/{doc['id']}", {"listId": None})
         self.store.delete(f"{self._lists()}/{list_id}")
+        self.store.update(f"users/{self.uid}", {"listsChanged": True})
 
     def _check_list(self, list_id: str | None) -> None:
         if list_id and list_id not in {x.id for x in self.lists()}:

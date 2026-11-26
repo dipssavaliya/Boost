@@ -193,6 +193,53 @@ def read_photo(
         del data
 
 
+# ---------- Read several photos and PDFs of notes (brain dump) ----------
+NOTE_FILES = 5
+NOTE_FILE_MB = 10
+
+
+class PageRead(ApiModel):
+    name: str
+    kind: Literal["photo", "pdf"]
+    pages: int = 1
+    text: str = ""
+    lines: int = 0
+    read_by: Literal["ai", "pdf"] | None = None
+    problem: str | None = None
+    code: str | None = None
+
+
+@router.post("/read-pages", response_model=list[PageRead])
+def read_pages(files: list[UploadFile] = File(...), ctx: Context = Depends(context_for)):
+    """Photos and PDFs of notes for one brain dump, read together and returned in the same order.
+
+    The files are only held while they are read. A file Boost can't use gets a plain problem of its own,
+    and the others are still read.
+    """
+    if len(files) > NOTE_FILES:
+        raise BadRequest("Please pick up to 5 files at a time.", "too_many")
+    items: list[dict] = []
+    try:
+        for upload in files:
+            mime = (upload.content_type or "").lower()
+            name = (upload.filename or "file")[:120]
+            kind = "pdf" if mime == "application/pdf" or name.lower().endswith(".pdf") else "photo"
+            item = {"name": name, "kind": kind, "mime": "application/pdf" if kind == "pdf" else mime, "data": b""}
+            if kind == "photo" and mime not in PHOTO_TYPES:
+                item["code"] = "bad_type"
+            else:
+                data = upload.file.read(NOTE_FILE_MB * 1024 * 1024 + 1)
+                if len(data) > NOTE_FILE_MB * 1024 * 1024:
+                    item["code"] = "too_big"
+                else:
+                    item["data"] = data
+            items.append(item)
+        return [PageRead(**r) for r in helper.read_pages(items, ctx.mode)]
+    finally:
+        for item in items:
+            item["data"] = b""
+
+
 # ---------- Write with Boost ----------
 class WriteIn(ApiModel):
     mode: Literal["draft", "rewrite", "reply", "ask", "prepare"] = "draft"
@@ -204,6 +251,8 @@ class WriteIn(ApiModel):
     length: Literal["short", "medium", "detailed"] | None = "short"
     length_words: str | None = Field(default=None, max_length=80)
     text: str | None = Field(default=None, max_length=6000)
+    # Words read from photos and PDFs the student added, as background.
+    context: str | None = Field(default=None, max_length=8000)
     previous: str | None = Field(default=None, max_length=6000)
     tweak: (
         Literal["shorter", "even-shorter", "formal", "clearer", "softer", "direct", "warmer", "bullets", "again"] | None

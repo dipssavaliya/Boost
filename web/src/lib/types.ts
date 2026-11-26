@@ -85,6 +85,7 @@ export interface Profile {
   jobTitle: string | null;
   timeZone: string;
   welcomeDone: boolean;
+  tourDone: boolean;
   preferences: Preferences;
   sounds: Sounds;
   bodyReminders: BodyReminders;

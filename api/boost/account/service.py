@@ -71,12 +71,17 @@ def load_profile(store: Store, user: CurrentUser) -> Profile:
     """Returns the profile, creating it on first sign-in. Settings added later get their defaults."""
     doc = store.get(profile_path(user.uid))
     if doc is None:
+        from ..mentoring.links import has_invite, tell_new_account  # imported here: links.py uses this file
+
+        # Someone an intern invited by email starts as a mentor, not as an intern.
+        invited = bool(user.email) and has_invite(store, user.email)
         doc = store.set(
             profile_path(user.uid),
             {
                 "name": user.name,
                 "email": user.email,
-                "role": "student",
+                "role": "mentor" if invited else "student",
+                **({"mentorVerified": "invite", "mentorVerifiedAt": iso()} if invited else {}),
                 "timeZone": "America/Toronto",
                 "welcomeDone": False,
                 "preferences": Preferences().to_doc(),
@@ -84,8 +89,6 @@ def load_profile(store: Store, user: CurrentUser) -> Profile:
             },
         )
         if user.email:
-            from ..mentoring.links import tell_new_account  # imported here: links.py uses this file
-
             tell_new_account(store, user.uid, user.email)
     elif user.email and doc.get("email") != user.email:
         doc = store.update(profile_path(user.uid), {"email": user.email}) or doc

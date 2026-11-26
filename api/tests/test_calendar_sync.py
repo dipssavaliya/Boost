@@ -517,6 +517,21 @@ def test_a_new_timed_task_goes_to_google_at_the_next_run(ruth, client, calendar,
     assert f"b-{task['id']}" not in calendar.items
 
 
+def test_taken_off_the_calendar_in_boost_leaves_google_and_keeps_the_task(ruth, client, calendar, store):
+    connect(ruth, client)
+    today = ruth.get("/api/tasks/summary").json()["today"]
+    task = ruth.post("/api/tasks", json={"title": "Call the bank", "day": today, "startMinute": 840}).json()
+    ruth.post("/api/connections/google/sync")
+    assert f"b-{task['id']}" in calendar.items
+    # Taken off the calendar from Boost's calendar: back to the Inbox.
+    ruth.patch(f"/api/tasks/{task['id']}", json={"when": "inbox", "day": None, "startMinute": None})
+    assert store.get("users/ruth/connections/google")["pushPending"] is True
+    sync_calendars(store, "ruth", {}, now() + timedelta(minutes=1))
+    assert f"b-{task['id']}" not in calendar.items
+    kept = ruth.get(f"/api/tasks/{task['id']}").json()
+    assert kept["when"] == "inbox" and kept["day"] is None
+
+
 def test_events_added_in_boost_go_to_google(ruth, client, calendar, store):
     connect(ruth, client)
     today = ruth.get("/api/tasks/summary").json()["today"]

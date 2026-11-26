@@ -36,7 +36,8 @@ function SignedIn({ children }: { children: ReactNode }) {
   const location = useLocation();
   if (status === "loading") return <Starting />;
   if (status === "signedOut") return <Navigate to="/signin" replace state={{ from: location.pathname + location.search }} />;
-  if (profile && !profile.welcomeDone && location.pathname !== "/welcome") return <Navigate to="/welcome" replace />;
+  // The welcome steps are about an intern's own work, so mentors go straight to their students.
+  if (profile && !profile.welcomeDone && profile.role !== "mentor" && location.pathname !== "/welcome") return <Navigate to="/welcome" replace />;
   return (
     <FloatingTimerProvider>
       <CaptureProvider>

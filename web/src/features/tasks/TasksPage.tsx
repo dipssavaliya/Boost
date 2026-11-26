@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router";
 import { ScheduleDialog } from "../../components/tasks/ScheduleDialog";
 import { TaskMeta } from "../../components/tasks/TaskMeta";
 import { useReorder } from "../../components/tasks/useReorder";
-import { Button, EmptyState, ErrorState, Icon, LinkButton, LoadingState, MenuButton, PageHeader, useToast } from "../../components/ui";
+import { Button, Dialog, EmptyState, ErrorState, Icon, IconButton, LinkButton, LoadingState, MenuButton, PageHeader, useToast } from "../../components/ui";
 import { errorMessage } from "../../lib/api";
 import { countdown, secondsLeft, useFocus } from "../../lib/focus";
 import { addDays, asDate, currentLocale, dayLong, duration, timeOfDay, todayString, zoneDay } from "../../lib/format";
@@ -64,7 +64,7 @@ function QuickAdd({ listId }: { listId: string | null }) {
   );
 }
 
-/** One task: drag handle, tick box, name and its facts. Ticks show straight away. */
+/** One task: drag handle, tick box, name and its facts, and a bin to delete it. Ticks show straight away. */
 function TaskRows({
   tasks,
   lists,
@@ -86,10 +86,22 @@ function TaskRows({
   bare?: boolean;
 }) {
   const t = useT();
-  const { change, order } = useTaskMutations();
+  const { change, order, remove } = useTaskMutations();
   const toast = useToast();
   const reorder = useReorder(tasks, (ids) => order.mutate(ids));
   const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [deleting, setDeleting] = useState<Task | null>(null);
+
+  async function confirmDelete() {
+    if (!deleting) return;
+    try {
+      await remove.mutateAsync(deleting.id);
+      setDeleting(null);
+      toast(t("Task deleted"));
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    }
+  }
 
   async function toggle(task: Task) {
     const status: Status = task.status === "done" ? "todo" : "done";
@@ -111,58 +123,79 @@ function TaskRows({
   }
 
   return (
-    <ul className="task-list">
-      {tasks.map((task) => {
-        const done = pending[task.id] ?? task.status === "done";
-        const inbox = task.when === "inbox" && task.status !== "done";
-        const fromCapture = task.source === "capture";
-        return (
-          <li key={task.id} className={`task-row${task.status === "done" ? " is-done" : ""}${inbox ? " task-row--inbox" : ""}`} {...(sortable ? reorder.rowProps(task.id) : {})}>
-            {sortable ? (
-              <button type="button" className="drag-handle" {...reorder.handleProps(task.id, task.title)}>
-                <Icon name="drag" size={16} />
-              </button>
-            ) : !inbox ? (
-              <span className="drag-handle drag-handle--empty" aria-hidden="true" />
-            ) : null}
-            {task.status === "letGo" ? (
-              <span className="task-row__check" aria-hidden="true" />
-            ) : (
-              <input
-                type="checkbox"
-                className="task-row__check"
-                checked={done}
-                onChange={() => toggle(task)}
-                aria-label={task.status === "done" ? t("Done: {title}. Untick to bring it back.", { title: task.title }) : t("Mark done: {title}", { title: task.title })}
-              />
-            )}
-            <div className="task-row__body">
-              <span>
-                {task.status === "done" ? (
-                  <span className="task-row__title">{task.title}</span>
-                ) : (
-                  <Link to={`/tasks/${task.id}`} className="task-row__title">
-                    {task.title}
-                  </Link>
-                )}
-                {inbox && fromCapture && <span className="small muted"> · {t("from a capture at {time}", { time: timeOfDay(task.createdAt) })}</span>}
-              </span>
-              {!bare && <TaskMeta task={task} lists={lists} today={today} compact={compact} paused={paused[task.id]} />}
-            </div>
-            {inbox && (
-              <Button size="sm" onClick={() => onSchedule(task)}>
-                {t("Schedule")}
-              </Button>
-            )}
-            {task.status === "letGo" && (
-              <Button size="sm" onClick={() => change.mutate({ id: task.id, status: "todo" })}>
-                {t("Bring it back")}
-              </Button>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <ul className="task-list">
+        {tasks.map((task) => {
+          const done = pending[task.id] ?? task.status === "done";
+          const inbox = task.when === "inbox" && task.status !== "done";
+          const fromCapture = task.source === "capture";
+          return (
+            <li key={task.id} className={`task-row${task.status === "done" ? " is-done" : ""}${inbox ? " task-row--inbox" : ""}`} {...(sortable ? reorder.rowProps(task.id) : {})}>
+              {sortable ? (
+                <button type="button" className="drag-handle" {...reorder.handleProps(task.id, task.title)}>
+                  <Icon name="drag" size={16} />
+                </button>
+              ) : !inbox ? (
+                <span className="drag-handle drag-handle--empty" aria-hidden="true" />
+              ) : null}
+              {task.status === "letGo" ? (
+                <span className="task-row__check" aria-hidden="true" />
+              ) : (
+                <input
+                  type="checkbox"
+                  className="task-row__check"
+                  checked={done}
+                  onChange={() => toggle(task)}
+                  aria-label={task.status === "done" ? t("Done: {title}. Untick to bring it back.", { title: task.title }) : t("Mark done: {title}", { title: task.title })}
+                />
+              )}
+              <div className="task-row__body">
+                <span>
+                  {task.status === "done" ? (
+                    <span className="task-row__title">{task.title}</span>
+                  ) : (
+                    <Link to={`/tasks/${task.id}`} className="task-row__title">
+                      {task.title}
+                    </Link>
+                  )}
+                  {inbox && fromCapture && <span className="small muted"> · {t("from a capture at {time}", { time: timeOfDay(task.createdAt) })}</span>}
+                </span>
+                {!bare && <TaskMeta task={task} lists={lists} today={today} compact={compact} paused={paused[task.id]} />}
+              </div>
+              {inbox && (
+                <Button size="sm" onClick={() => onSchedule(task)}>
+                  {t("Schedule")}
+                </Button>
+              )}
+              {task.status === "letGo" && (
+                <Button size="sm" onClick={() => change.mutate({ id: task.id, status: "todo" })}>
+                  {t("Bring it back")}
+                </Button>
+              )}
+              {!bare && <IconButton icon="trash" label={t("Delete {title}", { title: task.title })} className="task-row__delete" onClick={() => setDeleting(task)} />}
+            </li>
+          );
+        })}
+      </ul>
+      <Dialog
+        open={deleting !== null}
+        title={t("Delete this task?")}
+        onClose={() => setDeleting(null)}
+        footer={
+          <>
+            <Button onClick={() => setDeleting(null)}>{t("Keep it")}</Button>
+            <Button variant="danger" busy={remove.isPending} busyLabel={t("Deleting…")} onClick={confirmDelete}>
+              {t("Delete task")}
+            </Button>
+          </>
+        }
+      >
+        <div className="stack-sm">
+          <p className="strong">{deleting?.title}</p>
+          <p>{t('This removes the task and its steps. If you only want it out of your plans, use "Let it go for now" instead.')}</p>
+        </div>
+      </Dialog>
+    </>
   );
 }
 

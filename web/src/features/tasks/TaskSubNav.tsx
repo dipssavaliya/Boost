@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
-import { Button, Dialog, Notice, useToast } from "../../components/ui";
+import { Button, Checkbox, Dialog, IconButton, Notice, useToast } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
 import { useT } from "../../lib/i18n";
 import { keys, useLists, useSummary, type Colour, type TaskList, type View } from "../../lib/tasks";
@@ -64,7 +64,7 @@ function NewListForm({ lists, onDone }: { lists: TaskList[] | undefined; onDone:
   );
 }
 
-/** Rename or delete the list that is open. Deleting a list never deletes its tasks. */
+/** Rename or delete the list that is open. Its tasks are kept unless the student chooses to delete them too. */
 export function ListActions({ list, onDeleted }: { list: TaskList; onDeleted: () => void }) {
   const t = useT();
   const qc = useQueryClient();
@@ -73,28 +73,15 @@ export function ListActions({ list, onDeleted }: { list: TaskList; onDeleted: ()
   const [name, setName] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
-  const refresh = async () => {
-    await qc.invalidateQueries({ queryKey: keys.lists });
-    await qc.invalidateQueries({ queryKey: keys.all });
-  };
   const rename = useMutation({
     mutationFn: () => api<TaskList>(`/lists/${list.id}`, { method: "PATCH", body: { name: name.trim() } }),
     onSuccess: async () => {
-      await refresh();
+      await qc.invalidateQueries({ queryKey: keys.lists });
+      await qc.invalidateQueries({ queryKey: keys.all });
       setRenaming(false);
       toast(t("List renamed"));
     },
     onError: (err) => setProblem(errorMessage(err)),
-  });
-  const remove = useMutation({
-    mutationFn: () => api(`/lists/${list.id}`, { method: "DELETE" }),
-    onSuccess: async () => {
-      setConfirm(false);
-      onDeleted();
-      await refresh();
-      toast(t("List deleted. Its tasks are still in Tasks."));
-    },
-    onError: (err) => toast(errorMessage(err), "error"),
   });
 
   return (
@@ -148,22 +135,47 @@ export function ListActions({ list, onDeleted }: { list: TaskList; onDeleted: ()
           </button>
         </div>
       )}
-      <Dialog
-        open={confirm}
-        title={t('Delete the "{list}" list?', { list: t(list.name) })}
-        onClose={() => setConfirm(false)}
-        footer={
-          <>
-            <Button onClick={() => setConfirm(false)}>{t("Keep it")}</Button>
-            <Button variant="danger" busy={remove.isPending} busyLabel={t("Deleting…")} onClick={() => remove.mutate()}>
-              {t("Delete list")}
-            </Button>
-          </>
-        }
-      >
-        <p>{t("Its tasks are not deleted. They stay in Tasks, without a list.")}</p>
-      </Dialog>
+      <DeleteListDialog list={list} open={confirm} onClose={() => setConfirm(false)} onDeleted={onDeleted} />
     </>
+  );
+}
+
+/** Asks before a list goes. Its tasks stay in Tasks, without a list, unless the box is ticked. */
+function DeleteListDialog({ list, open, onClose, onDeleted }: { list: TaskList; open: boolean; onClose: () => void; onDeleted: () => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [withTasks, setWithTasks] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => api(`/lists/${list.id}${withTasks ? "?withTasks=true" : ""}`, { method: "DELETE" }),
+    onSuccess: async () => {
+      onClose();
+      onDeleted();
+      await qc.invalidateQueries({ queryKey: keys.lists });
+      await qc.invalidateQueries({ queryKey: keys.all });
+      toast(withTasks ? t("List and its tasks deleted.") : t("List deleted. Its tasks are still in Tasks."));
+    },
+    onError: (err) => toast(errorMessage(err), "error"),
+  });
+  return (
+    <Dialog
+      open={open}
+      title={t('Delete the "{list}" list?', { list: t(list.name) })}
+      onClose={onClose}
+      footer={
+        <>
+          <Button onClick={onClose}>{t("Keep it")}</Button>
+          <Button variant="danger" busy={remove.isPending} busyLabel={t("Deleting…")} onClick={() => remove.mutate()}>
+            {t("Delete list")}
+          </Button>
+        </>
+      }
+    >
+      <div className="stack-sm">
+        <Checkbox label={t("Also delete the tasks in this list")} checked={withTasks} onChange={setWithTasks} />
+        <p>{withTasks ? t("Its tasks are deleted too. This can't be undone.") : t("Its tasks are not deleted. They stay in Tasks, without a list.")}</p>
+      </div>
+    </Dialog>
   );
 }
 
@@ -174,6 +186,8 @@ export function TaskSubNav({ view, listId, onPick }: { view: View; listId: strin
   const { data: lists } = useLists();
   const templates = useTemplates();
   const [adding, setAdding] = useState(false);
+  const [deleting, setDeleting] = useState<TaskList | null>(null);
+  const [confirm, setConfirm] = useState(false);
   return (
     <nav className="subnav card" aria-label={t("Task lists")}>
       <ul>
@@ -189,7 +203,7 @@ export function TaskSubNav({ view, listId, onPick }: { view: View; listId: strin
       <p className="eyebrow subnav__heading">{t("Lists")}</p>
       <ul>
         {lists?.map((list) => (
-          <li key={list.id}>
+          <li key={list.id} className="subnav__row">
             <button type="button" className="subnav__link" aria-current={listId === list.id ? "page" : undefined} onClick={() => onPick("all", list.id)}>
               <span className="row" style={{ gap: "0.55rem" }}>
                 <span className={`swatch swatch--${list.colour}`} aria-hidden="true" />
@@ -197,9 +211,21 @@ export function TaskSubNav({ view, listId, onPick }: { view: View; listId: strin
               </span>
               <span className="visually-hidden">{t("{n} open", { n: summary?.lists[list.id] ?? 0 })}</span>
             </button>
+            <IconButton icon="trash" label={t("Delete the {list} list", { list: t(list.name) })} className="subnav__delete" onClick={() => (setDeleting(list), setConfirm(true))} />
           </li>
         ))}
       </ul>
+      {deleting && (
+        <DeleteListDialog
+          key={deleting.id}
+          list={deleting}
+          open={confirm}
+          onClose={() => setConfirm(false)}
+          onDeleted={() => {
+            if (listId === deleting.id) onPick("today", null);
+          }}
+        />
+      )}
       {adding ? (
         <NewListForm
           lists={lists}

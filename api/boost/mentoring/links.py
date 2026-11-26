@@ -6,6 +6,7 @@ from datetime import timedelta
 from fastapi import APIRouter, Depends
 from pydantic import EmailStr, Field
 
+from ..account.models import Profile
 from ..account.service import load_profile, profile_path
 from ..auth import CurrentUser, current_user
 from ..common.clock import iso, now, parse_iso
@@ -123,6 +124,13 @@ def _tell_mentor(store: Store, mentor_uid: str, link: dict) -> None:
     )
 
 
+def has_invite(store: Store, email: str) -> bool:
+    """An intern asked this email address to be their mentor, and the request is still waiting."""
+    return any(
+        link.get("status") == "pending" for link in store.query("mentorLinks", [("mentorEmail", "==", email.lower())])
+    )
+
+
 def tell_new_account(store: Store, uid: str, email: str) -> None:
     """Someone invited by email made their Boost account: the request waits in their notifications."""
     for link in store.query("mentorLinks", [("mentorEmail", "==", email.lower())]):
@@ -149,9 +157,9 @@ def accept(link_id: str, user: CurrentUser = Depends(current_user), store: Store
         link["studentId"],
         "mentor",
         "{name} is now your mentor",
-        "/settings/privacy",
+        "/my-mentor",
         detail="They only see the reports you choose to send.",
-        link_label="See privacy settings",
+        link_label="See My mentor",
         values={"name": profile.name},
     )
     return doc
@@ -208,18 +216,32 @@ def make_code(user: CurrentUser = Depends(current_user), store: Store = Depends(
     return Code(code=code, expires_at=expires)
 
 
+def intern_code(store: Store, typed: str) -> tuple[str, dict] | None:
+    """The intern's code and what it is for, while it still works."""
+    code = typed.strip().upper().replace(" ", "").replace("-", "")
+    doc = store.get(f"mentorCodes/{code}") if code else None
+    if doc is None or parse_iso(doc["expiresAt"]) < now():
+        return None
+    return code, doc
+
+
 @router.post("/join", response_model=MentorLink, status_code=201)
 def join_with_code(data: CodeIn, user: CurrentUser = Depends(current_user), store: Store = Depends(get_store)):
     """The mentor types the intern's code. The connection is active straight away."""
     profile = load_profile(store, user)
-    code = data.code.strip().upper().replace(" ", "").replace("-", "")
-    doc = store.get(f"mentorCodes/{code}")
-    if doc is None or parse_iso(doc["expiresAt"]) < now():
+    found = intern_code(store, data.code)
+    if found is None:
         raise BadRequest(
             "That code doesn't work. Codes work once and for 7 days. Ask your intern for a new one.", "bad_code"
         )
+    code, doc = found
     if doc["studentId"] == user.uid:
         raise BadRequest("This is your own code. Give it to your mentor instead.")
+    return connect_with_code(store, user, profile, code, doc)
+
+
+def connect_with_code(store: Store, user: CurrentUser, profile: Profile, code: str, doc: dict) -> dict:
+    """Connects the mentor to the intern whose code they typed, and makes the account a mentor."""
     for link in store.query("mentorLinks", [("studentId", "==", doc["studentId"])]):
         if link.get("status") in ("active", "pending"):
             store.delete(f"mentorLinks/{link['id']}")
@@ -245,9 +267,9 @@ def join_with_code(data: CodeIn, user: CurrentUser = Depends(current_user), stor
         doc["studentId"],
         "mentor",
         "{name} is now your mentor",
-        "/settings/privacy",
+        "/my-mentor",
         detail="They only see the reports you choose to send.",
-        link_label="See privacy settings",
+        link_label="See My mentor",
         values={"name": profile.name},
     )
     return link

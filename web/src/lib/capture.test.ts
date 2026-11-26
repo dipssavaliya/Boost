@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { matchesKey } from "./capture";
+import { keyLabels, matchesKey } from "./capture";
+import fr from "./locales/fr";
 
 const press = (keys: Partial<KeyboardEvent>) => ({ ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, repeat: false, code: "", key: "", ...keys }) as KeyboardEvent;
 
@@ -19,6 +20,17 @@ describe("Capture shortcut", () => {
   it("knows the other two choices", () => {
     expect(matchesKey(press({ ctrlKey: true, altKey: true, code: "Space", key: " " }), "ctrl+alt+space")).toBe(true);
     expect(matchesKey(press({ ctrlKey: true, shiftKey: true, code: "KeyK", key: "K" }), "ctrl+shift+k")).toBe(true);
+  });
+
+  it("names the keys in words, with Cmd on a Mac, in English and French", () => {
+    expect(keyLabels(false)["ctrl+shift+space"]).toBe("Ctrl + Shift + Space");
+    expect(keyLabels(true)["ctrl+shift+space"]).toBe("Cmd + Shift + Space");
+    for (const mac of [false, true]) {
+      for (const label of Object.values(keyLabels(mac))) {
+        expect(label).not.toMatch(/[⇧⌘↑]/);
+        expect(label in fr).toBe(true);
+      }
+    }
   });
 });
 

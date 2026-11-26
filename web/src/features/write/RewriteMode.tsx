@@ -5,6 +5,7 @@ import { useSavedDraft, writeWithBoost, type Sound, type Tweak, type WriteResult
 import { useT } from "../../lib/i18n";
 import { ChangeBox, Chips, ChooseOrType, Decide, Discarded, GrowingText, phaseLabel, ResultCard, useAudiences, useCopy, useKeep, WhatBoostDid, WriteError } from "./parts";
 import type { ModeProps } from "./shared";
+import { useWriteFiles, WriteFiles } from "./WriteFiles";
 
 const SOUNDS: { value: Sound; label: string }[] = [
   { value: "formal", label: "More formal" },
@@ -23,6 +24,7 @@ export function RewriteMode({ aiOn, onCopyable, start }: ModeProps) {
   const saved = useSavedDraft("rewrite");
   const keep = useKeep("rewrite");
   const [text, setText] = useState(start?.text ?? "");
+  const files = useWriteFiles(aiOn);
   const [sounds, setSounds] = useState<Sound[]>(["clearer"]);
   const [own, setOwn] = useState("");
   const [audience, setAudience] = useState(start?.audience ?? "My manager");
@@ -46,6 +48,7 @@ export function RewriteMode({ aiOn, onCopyable, start }: ModeProps) {
     mutationFn: ({ tweak, instruction, fresh }: { tweak?: Tweak; instruction?: string; fresh?: boolean }) =>
       writeWithBoost({
         mode: "rewrite",
+        context: files.context,
         text: (fresh ? text : original || text).trim(),
         sounds,
         toneWords: own.trim() || null,
@@ -90,7 +93,8 @@ export function RewriteMode({ aiOn, onCopyable, start }: ModeProps) {
         <Chips legend={t("How should it sound?")} options={SOUNDS} value={sounds} onChange={setSounds} multi own={own} onOwn={setOwn} ownLabel={t("Or say how, in your own words")} />
         <ChooseOrType id="rewrite-audience" label={t("Who will read it?")} options={audiences} value={audience} onChange={setAudience} />
         <Checkbox label={t("Keep my own words where I can")} checked={keepWords} onChange={setKeepWords} />
-        <Button type="submit" variant="primary" className="btn--block" disabled={!aiOn || !text.trim()} busy={write.isPending && Boolean(write.variables?.fresh)} busyLabel={t("Rewriting…")}>
+        <WriteFiles files={files} />
+        <Button type="submit" variant="primary" className="btn--block" disabled={!aiOn || !text.trim() || files.notes.reading} busy={write.isPending && Boolean(write.variables?.fresh)} busyLabel={t("Rewriting…")}>
           {t("Rewrite")}
         </Button>
       </form>

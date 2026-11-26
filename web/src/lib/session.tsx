@@ -1,5 +1,6 @@
 import {
   createUserWithEmailAndPassword,
+  getAdditionalUserInfo,
   getMultiFactorResolver,
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -38,14 +39,26 @@ interface SessionValue {
   signIn: (email: string, password: string) => Promise<void>;
   finishSecondStep: (code: string) => Promise<void>;
   cancelSecondStep: () => void;
-  signUp: (name: string, email: string, password: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
+  /** mentorCode is given (even empty) when the new account is for a mentor or manager. */
+  signUp: (name: string, email: string, password: string, mentorCode?: string) => Promise<void>;
+  signInWithGoogle: (mentorCode?: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   /** Signs out. A reason, if given, is shown once on the sign-in page. */
   signOut: (reason?: string) => Promise<void>;
 }
 
 const SessionContext = createContext<SessionValue | null>(null);
+
+/** Makes a brand-new account a mentor. If the code doesn't work, the new sign-in is removed again, so the
+ * person can fix the code and try once more instead of ending up with an intern account. */
+async function startAsMentor(user: User, code: string) {
+  try {
+    await api<Profile>("/me/mentor", { method: "POST", body: { code: code.trim() || null } });
+  } catch (err) {
+    await user.delete().catch(() => firebaseSignOut(auth));
+    throw err;
+  }
+}
 
 /** Firebase error codes in plain words. */
 export function signInMessage(err: unknown): string {
@@ -128,6 +141,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   // The first sign-in state after the page opens may come from an earlier visit. On a fresh start
   // (browser opened again, a closed tab brought back) that one is not used: the password is asked again.
   const firstState = useRef(true);
+  // While a new account is being made, the sign-up finishes the sign-in itself (a mentor's is set up first).
+  const creating = useRef(false);
 
   useEffect(() => startPresence(), []);
 
@@ -150,6 +165,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const signedInAs = useCallback(
+    async (user: User) => {
+      try {
+        await loadProfile();
+        localStore.remove(SIGNED_OUT_KEY);
+        setSignOutReason(null);
+        void registerDevice(user);
+      } catch {
+        // The API isn't reachable yet; show the app with what we know and let pages retry.
+        setStatus("signedIn");
+      }
+    },
+    [loadProfile, registerDevice],
+  );
+
   useEffect(() => {
     return onAuthStateChanged(auth, async (user: User | null) => {
       if (firstState.current) {
@@ -166,17 +196,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         queryClient.clear();
         return;
       }
-      try {
-        await loadProfile();
-        localStore.remove(SIGNED_OUT_KEY);
-        setSignOutReason(null);
-        void registerDevice(user);
-      } catch {
-        // The API isn't reachable yet; show the app with what we know and let pages retry.
-        setStatus("signedIn");
-      }
+      if (creating.current) return;
+      await signedInAs(user);
     });
-  }, [loadProfile, queryClient, registerDevice, setSyncEnabled]);
+  }, [queryClient, setSyncEnabled, signedInAs]);
 
   // "Sign out others" from another device lands here on this one.
   useEffect(() => {
@@ -228,29 +251,52 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const signUp = useCallback(
-    async (name: string, email: string, password: string) => {
-      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-      await updateProfile(cred.user, { displayName: name.trim() });
-      await cred.user.getIdToken(true);
-      // The profile may already exist from the first sign-in event, so save the name explicitly.
-      await api<Profile>("/me", { method: "PATCH", body: { name: name.trim() } });
-      await loadProfile();
+    async (name: string, email: string, password: string, mentorCode?: string) => {
+      creating.current = true;
+      let user: User | null = null;
+      try {
+        user = (await createUserWithEmailAndPassword(auth, email.trim(), password)).user;
+        await updateProfile(user, { displayName: name.trim() });
+        await user.getIdToken(true);
+        if (mentorCode !== undefined) {
+          try {
+            await startAsMentor(user, mentorCode);
+          } catch (err) {
+            user = null; // the new sign-in was removed again
+            throw err;
+          }
+        }
+        // The profile may already exist, so save the name explicitly.
+        await api<Profile>("/me", { method: "PATCH", body: { name: name.trim() } });
+      } finally {
+        creating.current = false;
+        if (user) await signedInAs(user);
+      }
     },
-    [loadProfile],
+    [signedInAs],
   );
 
   const signInWithGoogle = useCallback(
-    async () => {
+    async (mentorCode?: string) => {
       // No waiting before the popup: the browser only allows a window opened right after the click.
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({ prompt: "select_account" });
+      const asMentor = mentorCode !== undefined;
+      creating.current = asMentor;
+      let user: User | null = null;
       try {
-        await signInWithPopup(auth, provider);
+        const result = await signInWithPopup(auth, provider);
+        // Only a brand-new Google account becomes a mentor here. An existing one just signs in.
+        if (asMentor && getAdditionalUserInfo(result)?.isNewUser) await startAsMentor(result.user, mentorCode);
+        user = result.user;
       } catch (err) {
         if (!handleSecondStep(err)) throw err;
+      } finally {
+        creating.current = false;
+        if (asMentor && user) await signedInAs(user);
       }
     },
-    [handleSecondStep],
+    [handleSecondStep, signedInAs],
   );
 
   const resetPassword = useCallback(async (email: string) => {

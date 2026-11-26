@@ -236,7 +236,7 @@ function QuickAccessCard() {
         <div>
           <dt>{t("Pause or carry on the timer")}</dt>
           <dd>
-            <kbd>{PAUSE_KEY_LABEL}</kbd>
+            <kbd>{t(PAUSE_KEY_LABEL)}</kbd>
           </dd>
         </div>
       </dl>

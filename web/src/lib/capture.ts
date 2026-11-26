@@ -133,11 +133,17 @@ export function enterSaves(e: { key: string; shiftKey: boolean; isComposing?: bo
   return e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229;
 }
 
-export const KEY_LABEL: Record<CaptureKey, string> = {
-  "ctrl+shift+space": "Ctrl ⇧ Space",
-  "ctrl+alt+space": "Ctrl Alt Space",
-  "ctrl+shift+k": "Ctrl ⇧ K",
-};
+/** Mac keyboards call the keys Cmd and Option. Either Ctrl or Cmd works there. */
+export const ON_MAC = typeof navigator !== "undefined" && /mac|iphone|ipad/i.test(navigator.platform || navigator.userAgent || "");
+
+/** The keys written out in words: the arrow-like Shift symbol was read as the Up arrow. */
+export function keyLabels(mac: boolean): Record<CaptureKey, string> {
+  return mac
+    ? { "ctrl+shift+space": "Cmd + Shift + Space", "ctrl+alt+space": "Cmd + Option + Space", "ctrl+shift+k": "Cmd + Shift + K" }
+    : { "ctrl+shift+space": "Ctrl + Shift + Space", "ctrl+alt+space": "Ctrl + Alt + Space", "ctrl+shift+k": "Ctrl + Shift + K" };
+}
+
+export const KEY_LABEL = keyLabels(ON_MAC);
 
 export function matchesKey(e: KeyboardEvent, key: CaptureKey): boolean {
   const ctrl = e.ctrlKey || e.metaKey;

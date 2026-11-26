@@ -40,8 +40,12 @@ def change_list(list_id: str, change: ListChange, tasks: Tasks = Depends(tasks_f
 
 
 @router.delete("/lists/{list_id}", status_code=204)
-def remove_list(list_id: str, tasks: Tasks = Depends(tasks_for)):
-    tasks.remove_list(list_id)
+def remove_list(
+    list_id: str,
+    with_tasks: bool = Query(default=False, alias="withTasks"),
+    tasks: Tasks = Depends(tasks_for),
+):
+    tasks.remove_list(list_id, with_tasks)
 
 
 @router.get("/tasks/summary", response_model=Summary)

@@ -1,14 +1,15 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Button, Icon, Notice, PageHeader, useToast } from "../../components/ui";
-import { api, ApiError, errorMessage } from "../../lib/api";
+import { api, errorMessage } from "../../lib/api";
 import { useAssistStatus, type DumpResult, type ReviseResult, type SuggestedTask } from "../../lib/assist";
 import { clockFromHHMM, dayShort, duration, fromTimeInput, isPast, todayString } from "../../lib/format";
 import { useT, type Translate } from "../../lib/i18n";
 import { useLiveText } from "../../lib/liveText";
 import { useLists, type Task } from "../../lib/tasks";
 import { mmss } from "../../lib/voice";
+import { combine, DUMP_CHARS, NOTE_ACCEPT, NotesDrop, NotesPanel, useNoteFiles } from "./NotesFiles";
 
 interface Row extends SuggestedTask {
   key: number;
@@ -138,148 +139,6 @@ function whenLabel(t: Translate, s: SuggestedTask): string {
   return s.anytime ? t("Anytime") : t("Inbox");
 }
 
-/** Reading a photo of notes: the picture stays on this device; only its text comes back. */
-function PhotoPanel({
-  initial,
-  onTurn,
-  onType,
-  busy,
-}: {
-  /** A photo dropped on the Type tab, read straight away. */
-  initial: File | null;
-  onTurn: (text: string) => void;
-  onType: (text: string) => void;
-  busy: boolean;
-}) {
-  const t = useT();
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [found, setFound] = useState("");
-  const [lines, setLines] = useState<number | null>(null);
-  const [over, setOver] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-
-  const read = useMutation({
-    mutationFn: async (f: File) => {
-      const form = new FormData();
-      form.append("file", f, f.name);
-      return api<{ text: string; lines: number }>("/assist/read-photo", { method: "POST", body: form });
-    },
-    onSuccess: (res) => {
-      setFound(res.text);
-      setLines(res.lines);
-    },
-  });
-
-  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
-
-  const choose = useCallback(
-    (f: File | undefined) => {
-      if (!f || !f.type.startsWith("image/")) return;
-      setFile(f);
-      setPreview(URL.createObjectURL(f));
-      setFound("");
-      setLines(null);
-      read.mutate(f);
-    },
-    [read],
-  );
-
-  const started = useRef(false);
-  useEffect(() => {
-    if (initial && !started.current) {
-      started.current = true;
-      choose(initial);
-    }
-  }, [initial, choose]);
-
-  const needsHelper = read.error instanceof ApiError && read.error.code === "helper_off";
-
-  return (
-    <div className="stack">
-      {!file ? (
-        <PhotoDrop over={over} setOver={setOver} onFile={choose} onPick={() => input.current?.click()} />
-      ) : (
-        <div className="photo-read">
-          {preview && <img src={preview} alt={t("Your photo of notes")} className="photo-read__thumb" />}
-          <div className="stack-sm">
-            <p className="strong">{file.name}</p>
-            {read.isPending ? (
-              <p className="small muted" role="status">
-                {t("Reading the words in your photo…")}
-              </p>
-            ) : lines != null ? (
-              <p className="small muted">
-                {lines === 1 ? t("Boost read 1 line from your photo.") : t("Boost read {n} lines from your photo.", { n: lines })} {t("The photo is deleted once the text is read.")}
-              </p>
-            ) : null}
-            <button type="button" className="link-button small" onClick={() => input.current?.click()}>
-              {t("Use a different photo")}
-            </button>
-          </div>
-        </div>
-      )}
-      <input ref={input} type="file" accept="image/*" className="visually-hidden" tabIndex={-1} aria-hidden="true" onChange={(e) => choose(e.target.files?.[0])} />
-      {read.isError &&
-        (needsHelper ? (
-          <Notice tone="info">
-            {t("Reading a photo needs the AI helper.")} <Link to="/settings/privacy#ai">{t("Turn it on in Settings")}</Link>
-          </Notice>
-        ) : (
-          <Notice tone="error">{errorMessage(read.error)}</Notice>
-        ))}
-      {lines != null && (
-        <>
-          <div className="field">
-            <label htmlFor="photo-text" className="field__label">
-              {t("Text found in your photo")}
-            </label>
-            <textarea
-              id="photo-text"
-              className="input input--area"
-              rows={Math.min(10, Math.max(4, (lines ?? 0) + 1))}
-              value={found}
-              onChange={(e) => setFound(e.target.value)}
-            />
-          </div>
-          <div className="row">
-            <Button className="btn--accent-outline" disabled={!found.trim()} busy={busy} busyLabel={t("Thinking…")} onClick={() => onTurn(found)}>
-              {t("Turn into tasks")}
-            </Button>
-            <button type="button" className="link-button strong" onClick={() => onType(found)}>
-              {t("Type instead")}
-            </button>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function PhotoDrop({ over, setOver, onFile, onPick }: { over: boolean; setOver: (o: boolean) => void; onFile: (f: File | undefined) => void; onPick: () => void }) {
-  const t = useT();
-  return (
-    <button
-      type="button"
-      className={`drop-zone${over ? " is-over" : ""}`}
-      onClick={onPick}
-      onDragOver={(e: DragEvent) => {
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e: DragEvent) => {
-        e.preventDefault();
-        setOver(false);
-        onFile(e.dataTransfer.files?.[0]);
-      }}
-    >
-      <Icon name="camera" />
-      <span className="small">{t("Or drop a photo of handwritten notes here. Your AI helper reads the words, and the photo is deleted straight after.")}</span>
-    </button>
-  );
-}
-
 export function BrainDumpPage() {
   const t = useT();
   const [params] = useSearchParams();
@@ -293,9 +152,10 @@ export function BrainDumpPage() {
   const [dropOver, setDropOver] = useState(false);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
-  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
-  const [photoRound, setPhotoRound] = useState(0);
   const status = useAssistStatus();
+  const notes = useNoteFiles(status.data ? status.data.aiOn : null);
+  const everything = combine(notes.items, text);
+  const tooLong = everything.length > DUMP_CHARS;
   const lists = useLists();
   const toast = useToast();
   const navigate = useNavigate();
@@ -319,7 +179,7 @@ export function BrainDumpPage() {
       const all = text.trim() ? `${text.trim()}\n${words}` : words;
       setText(all);
       setHeard(true);
-      turn.mutate(all);
+      turn.mutate(combine(notes.items, all));
     },
   });
 
@@ -336,7 +196,13 @@ export function BrainDumpPage() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (text.trim()) turn.mutate(text);
+    if (everything.trim() && !tooLong) turn.mutate(everything);
+  }
+
+  function addFiles(files: File[]) {
+    if (!files.length) return;
+    setTab("photo");
+    void notes.add(files);
   }
 
   function update(key: number, change: Partial<Row>) {
@@ -395,7 +261,7 @@ export function BrainDumpPage() {
               [
                 ["type", t("Type")],
                 ["speak", t("Speak")],
-                ["photo", t("Photo of notes")],
+                ["photo", t("Photos and PDFs")],
               ] as const
             ).map(([value, label]) => (
               <button key={value} type="button" aria-pressed={tab === value} disabled={recording && value !== "speak"} onClick={() => setTab(value)}>
@@ -427,40 +293,45 @@ export function BrainDumpPage() {
                   onChange={(e) => setText(e.target.value)}
                 />
               </div>
+              {notes.items.length > 0 && (
+                <p className="small">
+                  {notes.items.length === 1 ? t("The words from your file are included too.") : t("The words from your {n} files are included too.", { n: notes.items.length })}{" "}
+                  <button type="button" className="link-button strong" onClick={() => setTab("photo")}>
+                    {t("See them")}
+                  </button>
+                </p>
+              )}
+              {tooLong && <Notice tone="attention">{t("That's more than Boost can turn into tasks at once. Remove a file or shorten the text, then do the rest in a second go.")}</Notice>}
               {turn.isError && <Notice tone="error">{errorMessage(turn.error)}</Notice>}
               <div className="row">
-                <Button type="submit" className="btn--accent-outline" disabled={!text.trim()} busy={turn.isPending} busyLabel={t("Thinking…")}>
+                <Button type="submit" className="btn--accent-outline" disabled={!everything.trim() || tooLong || notes.reading} busy={turn.isPending} busyLabel={t("Thinking…")}>
                   {rows ? t("Turn into tasks again") : t("Turn into tasks")}
                 </Button>
                 <Button icon="mic" onClick={() => setTab("speak")}>
                   {t("Speak instead")}
                 </Button>
               </div>
-              <PhotoDrop
-                over={dropOver}
-                setOver={setDropOver}
-                onPick={() => photoInput.current?.click()}
-                onFile={(f) => {
-                  if (!f) return;
-                  setPendingPhoto(f);
-                  setPhotoRound((n) => n + 1);
-                  setTab("photo");
-                }}
-              />
+              {!notes.full && (
+                <NotesDrop
+                  over={dropOver}
+                  setOver={setDropOver}
+                  onPick={() => photoInput.current?.click()}
+                  onFiles={addFiles}
+                  label={t("Or drop photos or PDFs of your notes here, up to 5 at once. Boost reads the words, and the files are deleted straight after.")}
+                />
+              )}
               <input
                 ref={photoInput}
                 type="file"
-                accept="image/*"
+                multiple
+                accept={NOTE_ACCEPT}
                 className="visually-hidden"
                 tabIndex={-1}
                 aria-hidden="true"
                 onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) {
-                    setPendingPhoto(f);
-                    setPhotoRound((n) => n + 1);
-                    setTab("photo");
-                  }
+                  const files = Array.from(e.target.files ?? []);
+                  e.target.value = "";
+                  addFiles(files);
                 }}
               />
             </form>
@@ -533,15 +404,18 @@ export function BrainDumpPage() {
           )}
 
           {tab === "photo" && (
-            <PhotoPanel
-              key={photoRound}
-              initial={pendingPhoto}
+            <NotesPanel
+              notes={notes}
+              typed={text}
+              onTyped={setText}
               busy={turn.isPending}
-              onTurn={(words) => {
-                setText(words);
-                turn.mutate(words);
+              again={rows !== null}
+              error={turn.isError ? errorMessage(turn.error) : null}
+              onTurn={() => turn.mutate(everything)}
+              onOneBox={() => {
+                notes.clear();
+                goType(everything);
               }}
-              onType={(words) => goType(words)}
             />
           )}
         </section>

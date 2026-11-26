@@ -19,6 +19,29 @@ def test_add_rename_and_remove_list(ruth):
     assert ruth.get(f"/api/tasks/{task['id']}").json()["listId"] is None
 
 
+def test_remove_list_with_its_tasks(ruth):
+    new = ruth.post("/api/lists", json={"name": "Old project", "colour": "work"}).json()
+    gone = ruth.post("/api/tasks", json={"title": "Draft the outline", "listId": new["id"]}).json()
+    kept = ruth.post("/api/tasks", json={"title": "Book a room", "listId": "work"}).json()
+    assert ruth.delete(f"/api/lists/{new['id']}", params={"withTasks": "true"}).status_code == 204
+    assert ruth.get(f"/api/tasks/{gone['id']}").status_code == 404
+    assert ruth.get(f"/api/tasks/{kept['id']}").json()["listId"] == "work"
+
+
+def test_deleted_starting_lists_stay_deleted(ruth):
+    for list_id in ("work", "school", "personal", "health"):
+        assert ruth.delete(f"/api/lists/{list_id}").status_code == 204
+    assert ruth.get("/api/lists").json() == []
+    assert ruth.delete("/api/lists/work").status_code == 404
+
+
+def test_delete_task(ruth):
+    task = ruth.post("/api/tasks", json={"title": "Old reminder"}).json()
+    assert ruth.delete(f"/api/tasks/{task['id']}").status_code == 204
+    assert ruth.get(f"/api/tasks/{task['id']}").status_code == 404
+    assert ruth.delete(f"/api/tasks/{task['id']}").status_code == 404
+
+
 def test_quick_add_goes_to_inbox(ruth):
     task = ruth.post("/api/tasks", json={"title": "Ask IT for a second monitor"}).json()
     assert task["when"] == "inbox" and task["day"] is None

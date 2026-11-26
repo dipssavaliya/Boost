@@ -62,6 +62,7 @@ pydantic==2.14.2
 pydantic-core==2.50.2
 pydantic-settings==2.16.2
 pyjwt==2.15.1
+pypdf==7.1.1
 python-dateutil==2.9.0.post0
 python-dotenv==1.2.4
 python-multipart==0.0.32

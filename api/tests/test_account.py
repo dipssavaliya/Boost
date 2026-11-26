@@ -15,6 +15,7 @@ def test_profile_created_on_first_visit(ruth):
     assert body["name"] == "Ruth"
     assert body["role"] == "student"
     assert body["welcomeDone"] is False
+    assert body["tourDone"] is False
     assert body["preferences"]["textSize"] == 100
 
 
@@ -63,6 +64,11 @@ def test_text_size_limits(ruth):
 
 def test_welcome_done(ruth):
     assert ruth.post("/api/me/welcome-done").json()["welcomeDone"] is True
+
+
+def test_tour_done(ruth):
+    assert ruth.post("/api/me/tour-done").json()["tourDone"] is True
+    assert ruth.get("/api/me").json()["tourDone"] is True
 
 
 def test_export_and_delete(ruth, store):

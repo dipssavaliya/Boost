@@ -53,7 +53,7 @@ function placeName(): string {
 }
 
 /**
- * The capture box: opens over any Boost screen with the shortcut (Ctrl ⇧ Space by default),
+ * The capture box: opens over any Boost screen with the shortcut (Ctrl + Shift + Space by default, Cmd on a Mac),
  * takes a thought, a screenshot, a voice note or a short screen clip, and closes again. Nothing in
  * it is ever lost: closing without saving keeps it as a draft for next time.
  */

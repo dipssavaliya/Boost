@@ -13,6 +13,9 @@ def test_invite_accept_and_end(ruth, client, store):
     assert accepted["status"] == "active"
     assert client.get("/api/me", headers=as_priya).json()["role"] == "mentor"
     assert ruth.get("/api/me").json()["mentor"]["name"] == "Priya"
+    # The intern hears about it, with a link to My mentor.
+    told = [n for n in ruth.get("/api/notices").json() if n["title"] == "Priya is now your mentor"]
+    assert told and told[0]["link"] == "/my-mentor"
 
     # Someone else can't accept or end it.
     as_sam = {"Authorization": "Bearer sam"}
@@ -73,3 +76,44 @@ def test_an_invited_person_who_makes_an_account_later_sees_the_request(ruth, cli
     # Sam says no thanks: the request is gone for both.
     assert client.delete(f"/api/mentor-links/{link['id']}", headers=as_sam).status_code == 204
     assert ruth.get("/api/mentor-links").json() == []
+
+
+def test_an_invited_person_starts_as_a_mentor(ruth, client):
+    ruth.post("/api/mentor-links", json={"email": "Sam@example.com"})
+    me = client.get("/api/me", headers={"Authorization": "Bearer sam"}).json()
+    assert me["role"] == "mentor" and me["mentorVerified"] == "invite"
+    # The request still waits for them to accept it.
+    assert ruth.get("/api/mentor-links").json()[0]["status"] == "pending"
+    # Someone who wasn't invited still starts as an intern.
+    assert client.get("/api/me", headers={"Authorization": "Bearer priya"}).json()["role"] == "student"
+
+
+def test_a_new_account_made_as_a_mentor_with_an_intern_code(ruth, client, store):
+    code = ruth.post("/api/mentor-links/code").json()["code"]
+    as_sam = {"Authorization": "Bearer sam"}
+    me = client.post("/api/me/mentor", headers=as_sam, json={"code": f" {code[:3].lower()}-{code[3:]} "}).json()
+    assert me["role"] == "mentor" and me["mentorVerified"] == "invite"
+    assert ruth.get("/api/me").json()["mentor"]["name"] == "Sam"
+    assert store.get(f"mentorCodes/{code}") is None  # the code works once
+
+
+def test_a_new_account_made_as_a_mentor_with_sapphire_code(client, store, monkeypatch):
+    from boost.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "mentor_codes", "SAPPHIRE-2026")
+    as_sam = {"Authorization": "Bearer sam"}
+    # A wrong code, or no code without an invite, saves nothing: the website removes the new sign-in.
+    res = client.post("/api/me/mentor", headers=as_sam, json={"code": "SAPPHIRE-2025"})
+    assert res.status_code == 400 and res.json()["error"]["code"] == "bad_code"
+    res = client.post("/api/me/mentor", headers=as_sam, json={})
+    assert res.status_code == 400 and res.json()["error"]["code"] == "mentor_code_needed"
+    assert store.get("users/sam") is None
+
+    me = client.post("/api/me/mentor", headers=as_sam, json={"code": "sapphire-2026"}).json()
+    assert me["role"] == "mentor" and me["mentorVerified"] == "code" and me["name"] == "Sam"
+
+
+def test_a_new_account_made_as_a_mentor_after_an_invite_needs_no_code(ruth, client):
+    ruth.post("/api/mentor-links", json={"email": "sam@example.com"})
+    me = client.post("/api/me/mentor", headers={"Authorization": "Bearer sam"}, json={"code": None}).json()
+    assert me["role"] == "mentor" and me["mentorVerified"] == "invite"

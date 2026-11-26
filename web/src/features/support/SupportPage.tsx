@@ -7,6 +7,7 @@ import { useT } from "../../lib/i18n";
 import { usePreferences } from "../../lib/preferences";
 import { useSession } from "../../lib/session";
 import { LAST_PAGE_KEY, supportKeys, useFiles, useSupportAction, useSupportRequests, type SupportArea, type SupportRequest } from "../../lib/support";
+import { useTour } from "../tour/SiteTour";
 import { RESET_STEPS, RESOURCES, SITUATIONS, SUPPORT_AREAS, TEMPLATES } from "./content";
 
 const SECTIONS = [
@@ -281,6 +282,7 @@ function MyRequests({ items }: { items: SupportRequest[] }) {
 export function AskHelpCard() {
   const t = useT();
   const { profile } = useSession();
+  const tour = useTour();
   const mine = useSupportRequests();
   const send = useSupportAction<SupportRequest>(supportKeys.requests);
   const [area, setArea] = useState<SupportArea>("other");
@@ -328,6 +330,14 @@ export function AskHelpCard() {
           <div className="stack-sm">
             <h2 id="help-title">{t("Ask for help with Boost")}</h2>
             <p className="small">{t("Something not working, or not sure how to use part of Boost? Tell the Boost support team.")}</p>
+            {profile?.role !== "mentor" && (
+              <p className="small">
+                {t("New to Boost?")}{" "}
+                <button type="button" className="link-button" onClick={tour.start}>
+                  {t("Take the tour")}
+                </button>
+              </p>
+            )}
             <p className="info-box small">
               {t("This is only for problems with Boost itself. For help with your work, talk to your mentor or supervisor.")}{" "}
               <Link to="/write?mode=ask">{t("Write with Boost can help you word that message.")}</Link>

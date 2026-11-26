@@ -22,6 +22,17 @@ const SCREENS = [
   "components/layout/SignOutButton.tsx",
   "features/mentor/MentorPages.tsx",
   "features/settings/PrivacySettings.tsx",
+  "features/tour/SiteTour.tsx",
+  "features/tasks/TasksPage.tsx",
+  "features/tasks/TaskSubNav.tsx",
+  "features/quick/QuickAccessPage.tsx",
+  "features/calendar/TaskPreview.tsx",
+  "features/tasks/NotesFiles.tsx",
+  "features/tasks/BrainDumpPage.tsx",
+  "features/focus/StartFocusDialog.tsx",
+  "features/mentor/MyMentorPage.tsx",
+  "features/write/WriteFiles.tsx",
+  "features/auth/AuthPages.tsx",
 ];
 
 function sentences(file: string): string[] {

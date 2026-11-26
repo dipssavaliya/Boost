@@ -5,6 +5,7 @@ import { writeWithBoost, type Channel, type Tweak, type WriteLength, type WriteR
 import { useT } from "../../lib/i18n";
 import { ChangeBox, Chips, ChooseOrType, GrowingText, LengthPicker, readerName, ResultCard, useAudiences, WhatBoostDid, WriteError } from "./parts";
 import { CHANNELS, type ModeProps } from "./shared";
+import { useWriteFiles, WriteFiles } from "./WriteFiles";
 
 const TONES: { value: WriteTone; label: string }[] = [
   { value: "direct", label: "Polite and direct" },
@@ -30,6 +31,7 @@ export function AskMode({ aiOn, onCopyable, start }: ModeProps) {
   const t = useT();
   const audiences = useAudiences();
   const [goal, setGoal] = useState(start?.goal ?? "");
+  const files = useWriteFiles(aiOn);
   const [audience, setAudience] = useState(start?.audience ?? "My manager");
   const [channel, setChannel] = useState<Channel>("email");
   const [tone, setTone] = useState<WriteTone>("direct");
@@ -58,6 +60,7 @@ export function AskMode({ aiOn, onCopyable, start }: ModeProps) {
     mutationFn: ({ tweak, instruction, fresh }: { tweak?: Tweak; instruction?: string; fresh?: boolean }) =>
       writeWithBoost({
         mode: "ask",
+        context: files.context,
         channel,
         audience: audience.trim() || null,
         goal: goal.trim() || null,
@@ -131,7 +134,8 @@ export function AskMode({ aiOn, onCopyable, start }: ModeProps) {
         </div>
         <Chips legend={t("Tone")} options={TONES} value={toneWords.trim() ? [] : [tone]} onChange={(v) => v[0] && (setTone(v[0]), setToneWords(""))} own={toneWords} onOwn={setToneWords} ownLabel={t("Or describe the tone yourself")} />
         <LengthPicker value={length} onChange={setLength} own={lengthWords} onOwn={setLengthWords} />
-        <Button type="submit" variant="primary" className="btn--block" disabled={!aiOn || !goal.trim()} busy={write.isPending && Boolean(write.variables?.fresh)} busyLabel={t("Writing…")}>
+        <WriteFiles files={files} />
+        <Button type="submit" variant="primary" className="btn--block" disabled={!aiOn || !goal.trim() || files.notes.reading} busy={write.isPending && Boolean(write.variables?.fresh)} busyLabel={t("Writing…")}>
           {result ? t("Write it again") : t("Write my message")}
         </Button>
       </form>

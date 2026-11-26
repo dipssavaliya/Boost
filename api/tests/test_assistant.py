@@ -210,6 +210,35 @@ def test_write_with_ai(ai_on, monkeypatch):
     assert "Make it shorter" in seen["prompt"] and "Ruth" in seen["prompt"]
 
 
+def test_drafts_are_asked_to_sound_like_a_person(ai_on, monkeypatch):
+    seen = {}
+
+    def fake(system, prompt, temperature=0.3, timeout=60.0):
+        seen.update(system=system, prompt=prompt)
+        return {"subject": "Two changes at my desk", "draft": "Hi Sam,\n\nWould it be possible...", "reply": "Done."}
+
+    monkeypatch.setattr(helper, "ask_json", fake)
+    body = {"mode": "ask", "audience": "My manager (Sam)", "goal": "Dimmer lights and fewer tasks", "tone": "warm"}
+    assert ai_on.post("/api/assist/write", json=body).status_code == 200
+    # Its own voice: natural and human, without the stock phrases that make a message sound generated.
+    assert "never like a template or a chatbot" in seen["system"] and "contractions" in seen["system"]
+    assert "Thank you for reading this" in seen["system"] and "I want to ask for" in seen["system"]
+    # Warm means warm, and missing details are written around instead of left as [Manager's Name].
+    assert "Would it be possible" in seen["prompt"] and "a kind opening line" in seen["prompt"]
+    assert "never for a name, a team or the company" in seen["prompt"]
+
+
+def test_words_from_photos_and_pdfs_are_background(ai_on, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(helper, "ask_json", lambda system, prompt, **k: seen.update(prompt=prompt) or {"draft": "Hi,"})
+    body = {"mode": "draft", "goal": "Reply about the new policy", "context": "Policy 4.2: desks are booked weekly."}
+    assert ai_on.post("/api/assist/write", json=body).status_code == 200
+    assert (
+        "Background from photos and PDFs" in seen["prompt"] and "Policy 4.2: desks are booked weekly." in seen["prompt"]
+    )
+    assert ai_on.post("/api/assist/write", json={**body, "context": "x" * 8001}).status_code == 422
+
+
 def test_write_chat_message_has_no_subject(ai_on, monkeypatch):
     monkeypatch.setattr(helper, "ask_json", lambda *a, **k: {"subject": "Hi", "draft": "Hey, quick question."})
     data = ai_on.post("/api/assist/write", json={"mode": "draft", "channel": "chat", "goal": "Ask a question"}).json()
@@ -365,3 +394,171 @@ def test_read_message_screenshot(ai_on, monkeypatch):
         "from": "Sam",
     }
     assert "screenshot of a message" in seen["prompt"]
+
+
+# ---------- Several photos and PDFs of notes (brain dump) ----------
+def make_pdf(pages: list[str | None], password: str | None = None) -> bytes:
+    """A small PDF: a typed page for each text, and a blank page, like a scan, for each None."""
+    from io import BytesIO
+
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    writer = PdfWriter()
+    font = writer._add_object(
+        DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Font"),
+                NameObject("/Subtype"): NameObject("/Type1"),
+                NameObject("/BaseFont"): NameObject("/Helvetica"),
+            }
+        )
+    )
+    for text in pages:
+        page = writer.add_blank_page(width=612, height=792)
+        if text:
+            stream = DecodedStreamObject()
+            lines = " ".join(f"({line}) Tj T*" for line in text.split("\n"))
+            stream.set_data(f"BT /F1 12 Tf 72 720 Td 14 TL {lines} ET".encode())
+            page[NameObject("/Contents")] = writer._add_object(stream)
+            page[NameObject("/Resources")] = DictionaryObject(
+                {NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})}
+            )
+    if password:
+        writer.encrypt(password)
+    out = BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
+TYPED = make_pdf(["Email Sam about the demo\nBook the room for Friday", "Expense form by Monday"])
+SCAN = make_pdf([None, None])
+
+
+def send(client, *files):
+    return client.post("/api/assist/read-pages", files=[("files", f) for f in files])
+
+
+def test_typed_pdf_is_read_without_the_ai_helper(ruth):
+    res = send(ruth, ("plan.pdf", TYPED, "application/pdf"))
+    assert res.status_code == 200
+    [page] = res.json()
+    assert page["readBy"] == "pdf" and page["pages"] == 2 and page["problem"] is None
+    assert page["text"].split("\n") == [
+        "Email Sam about the demo",
+        "Book the room for Friday",
+        "Expense form by Monday",
+    ]
+    assert page["lines"] == 3
+
+
+def test_photos_and_scans_need_the_ai_helper_but_the_rest_still_reads(ruth):
+    mixed = make_pdf(["Call the bank about the card", None])
+    pages = send(
+        ruth,
+        ("page1.jpg", b"jpeg", "image/jpeg"),
+        ("scan.pdf", SCAN, "application/pdf"),
+        ("plan.pdf", TYPED, "application/pdf"),
+        ("mixed.pdf", mixed, "application/pdf"),
+    ).json()
+    assert [p["name"] for p in pages] == ["page1.jpg", "scan.pdf", "plan.pdf", "mixed.pdf"]
+    assert pages[0]["code"] == "helper_off" and pages[0]["text"] == ""
+    assert pages[1]["code"] == "helper_off" and pages[1]["pages"] == 2
+    assert pages[2]["code"] is None and pages[2]["lines"] == 3
+    # Part typed, part scanned: the typed part is kept, and the student hears why the rest is missing.
+    assert pages[3]["code"] == "partly" and pages[3]["text"] == "Call the bank about the card"
+
+
+def test_photos_and_scans_go_to_the_ai_helper_in_one_request(ai_on, monkeypatch):
+    calls = []
+
+    def fake(system, prompt, temperature=0.3, timeout=60.0, images=None):
+        calls.append((prompt, [mime for mime, _ in images]))
+        return {
+            "files": [
+                {"lines": ["Ask Priya about staging access", "  dentist   sometime "]},
+                {"lines": []},
+                {"lines": ["Finish the onboarding quiz"]},
+            ]
+        }
+
+    monkeypatch.setattr(helper, "ask_json", fake)
+    pages = send(
+        ai_on,
+        ("page1.jpg", b"jpeg-1", "image/jpeg"),
+        ("plan.pdf", TYPED, "application/pdf"),
+        ("page2.png", b"png-2", "image/png"),
+        ("scan.pdf", SCAN, "application/pdf"),
+    ).json()
+    assert len(calls) == 1
+    prompt, mimes = calls[0]
+    assert mimes == ["image/jpeg", "image/png", "application/pdf"]  # the typed PDF isn't sent at all
+    assert "file 3: a PDF with 2 pages" in prompt
+    assert [(p["name"], p["readBy"]) for p in pages] == [
+        ("page1.jpg", "ai"),
+        ("plan.pdf", "pdf"),
+        ("page2.png", "ai"),
+        ("scan.pdf", "ai"),
+    ]
+    assert pages[0]["text"] == "Ask Priya about staging access\ndentist sometime"
+    assert pages[2]["text"] == "" and pages[2]["lines"] == 0
+    assert pages[3]["text"] == "Finish the onboarding quiz"
+
+
+def test_an_answer_that_does_not_line_up_is_read_one_file_at_a_time(ai_on, monkeypatch):
+    calls = []
+
+    def fake(system, prompt, temperature=0.3, timeout=60.0, images=None):
+        calls.append(len(images))
+        if len(images) > 1:
+            return {"files": [{"lines": ["only one"]}]}
+        return {"lines": [f"from {images[0][1].decode()}"]}
+
+    monkeypatch.setattr(helper, "ask_json", fake)
+    pages = send(ai_on, ("a.jpg", b"first", "image/jpeg"), ("b.jpg", b"second", "image/jpeg")).json()
+    assert calls == [2, 1, 1]
+    assert [p["text"] for p in pages] == ["from first", "from second"]
+
+
+def test_a_big_set_is_split_into_requests_that_fit(ai_on, monkeypatch):
+    sizes = []
+    monkeypatch.setattr(helper, "SEND_BYTES", 10)
+    monkeypatch.setattr(
+        helper,
+        "ask_json",
+        lambda *a, images=None, **k: sizes.append(len(images)) or {"files": [{"lines": ["x"]}] * len(images)},
+    )
+    pages = send(
+        ai_on, ("a.jpg", b"123456", "image/jpeg"), ("b.jpg", b"123", "image/jpeg"), ("c.jpg", b"1234567", "image/jpeg")
+    ).json()
+    assert sizes == [2, 1]
+    assert all(p["text"] == "x" for p in pages)
+
+
+def test_when_the_ai_helper_is_down_each_file_says_so(ai_on, monkeypatch):
+    def down(*a, **k):
+        raise helper.AssistantUnavailable("The AI helper is busy (free daily limit reached). Please try again later.")
+
+    monkeypatch.setattr(helper, "ask_json", down)
+    pages = send(ai_on, ("a.jpg", b"jpeg", "image/jpeg"), ("plan.pdf", TYPED, "application/pdf")).json()
+    assert pages[0]["code"] == "assistant_unavailable" and "busy" in pages[0]["problem"]
+    assert pages[1]["code"] is None and pages[1]["lines"] == 3
+
+
+def test_files_boost_cannot_use_are_explained_one_by_one(ruth):
+    assert send(ruth, *[(f"{n}.pdf", TYPED, "application/pdf") for n in range(6)]).status_code == 400
+    long_pdf = make_pdf([f"Page {n} of the meeting notes" for n in range(11)])
+    pages = send(
+        ruth,
+        ("notes.txt", b"hello", "text/plain"),
+        ("huge.jpg", b"x" * (10 * 1024 * 1024 + 1), "image/jpeg"),
+        ("long.pdf", long_pdf, "application/pdf"),
+        ("locked.pdf", make_pdf(["Secret plan for the launch"], password="pw"), "application/pdf"),
+        ("broken.pdf", b"%PDF-1.4 not really", "application/pdf"),
+    ).json()
+    assert [p["code"] for p in pages] == ["bad_type", "too_big", "too_long", "locked", "unreadable"]
+    assert pages[2]["pages"] == 11
+    assert all(p["problem"] and p["text"] == "" for p in pages)
+    # A PDF sent without its type is still known by its name, and an empty photo is turned away.
+    pages = send(ruth, ("plan.PDF", TYPED, "application/octet-stream"), ("empty.png", b"", "image/png")).json()
+    assert pages[0]["readBy"] == "pdf" and pages[1]["code"] == "unreadable"

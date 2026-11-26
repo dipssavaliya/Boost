@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { FocusMenuCard } from "../../features/focus/FocusMenuCard";
 import { NoticeWatcher } from "../../features/notifications/NotificationsPage";
 import { usePauseKey } from "../../features/quick/usePauseKey";
+import { TourProvider, useTour } from "../../features/tour/SiteTour";
 import { KEY_LABEL } from "../../lib/capture";
 import { useT } from "../../lib/i18n";
 import { usePreferences } from "../../lib/preferences";
@@ -115,14 +116,14 @@ function MainMenu() {
 
         {!mentor && (
           <div className="menu-actions">
-            <Link to="/capture" className="menu-capture">
+            <Link to="/capture" className="menu-capture" data-tour="capture">
               <span>
                 <Icon name="capture" size={20} />
                 {t("Capture")}
               </span>
               <kbd>{t(KEY_LABEL[preferences.captureKey])}</kbd>
             </Link>
-            <Link to="/write" className="menu-write">
+            <Link to="/write" className="menu-write" data-tour="write">
               <Icon name="write" size={20} />
               {t("Write with Boost")}
             </Link>
@@ -132,7 +133,7 @@ function MainMenu() {
         <ul className="menu-list">
           {places.map((place) => (
             <li key={place.to}>
-              <NavLink to={place.to} end={place.end} className="menu-link">
+              <NavLink to={place.to} end={place.end} className="menu-link" data-tour={place.to.slice(1)}>
                 <span>
                   <Icon name={place.icon} />
                   {t(place.label)}
@@ -158,14 +159,22 @@ function MainMenu() {
             )}
           </NavLink>
           {!mentor && (
-            <NavLink to="/support/help" className="menu-link">
+            <NavLink to="/support/help" className="menu-link" data-tour="help">
               <span>
                 <Icon name="help" />
                 {t("Ask for help")}
               </span>
             </NavLink>
           )}
-          <NavLink to="/settings" className="menu-link">
+          {!mentor && (
+            <NavLink to="/my-mentor" className="menu-link" data-tour="mentor">
+              <span>
+                <Icon name="people" />
+                {t("My mentor")}
+              </span>
+            </NavLink>
+          )}
+          <NavLink to="/settings" className="menu-link" data-tour="settings">
             <span>
               <Icon name="settings" />
               {t("Settings")}
@@ -198,7 +207,7 @@ function TabBar() {
         {tabs.map((tab) =>
           tab.to === "/capture" ? (
             <li key={tab.to} className="tabbar__capture">
-              <NavLink to={tab.to} aria-label={t("Capture a thought")}>
+              <NavLink to={tab.to} aria-label={t("Capture a thought")} data-tour="capture">
                 <span className="tabbar__plus">
                   <Icon name="plus" size={26} strokeWidth={2.2} />
                 </span>
@@ -206,7 +215,7 @@ function TabBar() {
             </li>
           ) : (
             <li key={tab.to}>
-              <NavLink to={tab.to} end={tab.end}>
+              <NavLink to={tab.to} end={tab.end} data-tour={tab.to.slice(1)}>
                 <Icon name={tab.icon} size={24} />
                 <span>{t(tab.label)}</span>
               </NavLink>
@@ -219,11 +228,21 @@ function TabBar() {
 }
 
 export function AppShell() {
+  return (
+    <TourProvider>
+      <Shell />
+    </TourProvider>
+  );
+}
+
+/** While the tour is open, the screens behind it can be seen but not used. */
+function Shell() {
   useFocusOnNavigate();
   usePauseKey();
   const t = useT();
+  const { touring } = useTour();
   return (
-    <div className="shell">
+    <div className="shell" inert={touring}>
       <a className="skip-link" href="#main">
         {t("Skip to main content")}
       </a>

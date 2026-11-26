@@ -3,12 +3,12 @@ import { FirebaseError } from "firebase/app";
 import { confirmPasswordReset, verifyPasswordResetCode } from "firebase/auth";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { BrandMark } from "../../components/layout/AppShell";
-import { Button, Icon, IconButton, Notice, TextField } from "../../components/ui";
+import { Button, ChoiceGroup, Icon, IconButton, Notice, TextField } from "../../components/ui";
 import { useT } from "../../lib/i18n";
 import { usePreferences } from "../../lib/preferences";
 import { signInMessage, useSession } from "../../lib/session";
 import { auth, latestTestResetCode, usingEmulators } from "../../lib/firebase";
-import type { Language } from "../../lib/types";
+import type { Language, Role } from "../../lib/types";
 import { ComfortControls } from "../settings/ComfortControls";
 
 /** English / Français, before signing in. */
@@ -162,7 +162,8 @@ function PasswordInput({ id, value, onChange, autoComplete, describedBy }: { id:
   );
 }
 
-function GoogleButton() {
+/** On Create an account, mentorCode is given (even empty) when the new account is for a mentor. */
+function GoogleButton({ mentorCode }: { mentorCode?: string }) {
   const t = useT();
   const { signInWithGoogle } = useSession();
   const [error, setError] = useState<string | null>(null);
@@ -177,7 +178,7 @@ function GoogleButton() {
           setError(null);
           setBusy(true);
           try {
-            await signInWithGoogle();
+            await signInWithGoogle(mentorCode);
           } catch (err) {
             // The exact reason helps whoever runs Boost (Firebase settings); the person sees plain words.
             if (err instanceof FirebaseError) console.warn("Google sign-in:", err.code);
@@ -312,9 +313,12 @@ export function CreateAccountPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState<Role>("student");
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const passwordId = useId();
+  const mentorCode = role === "mentor" ? code : undefined;
 
   useEffect(() => {
     document.title = `${t("Create an account")} · Boost`;
@@ -327,8 +331,9 @@ export function CreateAccountPage() {
     if (password.length < 8) return setError(t("Please use a password with at least 8 characters."));
     setBusy(true);
     try {
-      await signUp(name, email, password);
-      navigate("/welcome", { replace: true });
+      await signUp(name, email, password, mentorCode);
+      // Interns go on to the welcome steps, mentors to their students.
+      navigate("/", { replace: true });
     } catch (err) {
       setError(signInMessage(err));
       setBusy(false);
@@ -353,12 +358,38 @@ export function CreateAccountPage() {
           </p>
           <PasswordInput id={passwordId} value={password} onChange={setPassword} autoComplete="new-password" describedBy={`${passwordId}-hint`} />
         </div>
+        <ChoiceGroup<Role>
+          legend={t("I use Boost as")}
+          name="role"
+          value={role}
+          onChange={setRole}
+          options={[
+            { value: "student", label: t("An intern or student") },
+            { value: "mentor", label: t("A mentor or manager") },
+          ]}
+        />
+        {role === "mentor" && (
+          <TextField
+            label={t("Code")}
+            optional
+            hint={
+              usingEmulators
+                ? `${t("The code from your intern or from Sapphire. If an intern invited this email address, you can leave it empty.")} ${t("Local test mode: the code is {code}.", { code: "LOCAL-MENTOR" })}`
+                : t("The code from your intern or from Sapphire. If an intern invited this email address, you can leave it empty.")
+            }
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={64}
+          />
+        )}
         <Button type="submit" variant="primary" className="btn--block" busy={busy} busyLabel={t("Creating your account…")}>
           {t("Create my account")}
         </Button>
       </form>
       <div className="auth__divider">{t("or")}</div>
-      <GoogleButton />
+      <GoogleButton mentorCode={mentorCode} />
       <p className="auth__switch">
         {t("Already have an account?")} <Link to="/signin">{t("Sign in")}</Link>
       </p>

@@ -54,6 +54,8 @@ export interface WriteRequest {
   length?: WriteLength | null;
   lengthWords?: string | null;
   text?: string | null;
+  /** Words read from photos and PDFs the student added, as background. */
+  context?: string | null;
   previous?: string | null;
   tweak?: Tweak | null;
   instruction?: string | null;

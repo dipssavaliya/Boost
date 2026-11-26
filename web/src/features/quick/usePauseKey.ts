@@ -1,9 +1,10 @@
 import { useEffect } from "react";
+import { ON_MAC } from "../../lib/capture";
 import { useFocus, useFocusAction } from "../../lib/focus";
 import { tr } from "../../lib/format";
 import { useToast } from "../../components/ui";
 
-export const PAUSE_KEY_LABEL = "Ctrl ⇧ P";
+export const PAUSE_KEY_LABEL = ON_MAC ? "Cmd + Shift + P" : "Ctrl + Shift + P";
 
 /** Ctrl + Shift + P pauses the running focus timer, or carries on a paused one, from any Boost screen. */
 export function usePauseKey() {

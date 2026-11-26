@@ -233,7 +233,7 @@ function ConnectDialog({ open, onClose }: { open: boolean; onClose: () => void }
           if (code.trim().length >= 4) join.mutate();
         }}
       >
-        <p>{t("Your student makes the code in Boost, under Settings → Privacy → Mentor. Codes work once, for 7 days.")}</p>
+        <p>{t("Your student makes the code in Boost, under My mentor. Codes work once, for 7 days.")}</p>
         <div className="field">
           <label className="field__label" htmlFor="join-code">
             {t("Code")}
@@ -384,7 +384,7 @@ export function MentorHomePage() {
         <ErrorState error={page.error} onRetry={() => page.refetch()} />
       ) : page.data!.students.length === 0 ? (
         <EmptyState title={t("No students yet")} action={<Button variant="primary" onClick={() => setConnecting(true)}>{t("Connect a student with a code")}</Button>}>
-          {t("Ask your intern for their code. They make it in Boost under Settings → Privacy → Mentor.")}
+          {t("Ask your intern for their code. They make it in Boost under My mentor.")}
         </EmptyState>
       ) : (
         <div className="mentor-grid">

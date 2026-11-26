@@ -2,6 +2,8 @@ import { useEffect } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { Button, PageHeader } from "../../components/ui";
 import { useT } from "../../lib/i18n";
+import { useSession } from "../../lib/session";
+import { useTour } from "../tour/SiteTour";
 
 export const SETTINGS_SECTIONS = [
   { to: "/settings/comfort", label: "Comfort" },
@@ -17,13 +19,20 @@ export const SETTINGS_SECTIONS = [
 export function SettingsLayout() {
   const t = useT();
   const navigate = useNavigate();
+  const { profile } = useSession();
+  const tour = useTour();
   useJumpToPart();
   return (
     <div className="stack">
       <PageHeader
         title={t("Settings")}
         description={t("Changes save by themselves and show straight away.")}
-        actions={<Button onClick={() => navigate("/welcome?replay=1")}>{t("Replay the welcome tour")}</Button>}
+        actions={
+          <>
+            {profile?.role !== "mentor" && <Button onClick={tour.start}>{t("Take the tour")}</Button>}
+            <Button onClick={() => navigate("/welcome?replay=1")}>{t("Replay the welcome steps")}</Button>
+          </>
+        }
       />
       <div className="settings-layout">
         <nav className="card subnav settings-nav" aria-label={t("Settings sections")}>

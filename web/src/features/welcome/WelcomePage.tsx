@@ -140,6 +140,7 @@ function StepPlaces() {
           </span>
         </li>
       </ul>
+      <p className="small muted">{t("After the welcome, a short tour shows you each of these on the real screens.")}</p>
     </div>
   );
 }
