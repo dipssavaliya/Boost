@@ -29,8 +29,12 @@ export function SettingsLayout() {
         description={t("Changes save by themselves and show straight away.")}
         actions={
           <>
-            {profile?.role !== "mentor" && <Button onClick={tour.start}>{t("Take the tour")}</Button>}
-            <Button onClick={() => navigate("/welcome?replay=1")}>{t("Replay the welcome steps")}</Button>
+            {profile?.role !== "mentor" && (
+              <>
+                <Button onClick={tour.start}>{t("Take the tour")}</Button>
+                <Button onClick={() => navigate("/welcome?replay=1")}>{t("Replay the welcome steps")}</Button>
+              </>
+            )}
           </>
         }
       />

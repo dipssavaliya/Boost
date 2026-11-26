@@ -22,6 +22,7 @@ import { QuickAccessPage } from "./features/quick/QuickAccessPage";
 import { IdleGuard } from "./features/auth/IdleGuard";
 import { FocusAlerts } from "./features/focus/FocusAlerts";
 import { tr } from "./lib/format";
+import type { Role } from "./lib/types";
 
 function Starting() {
   return (
@@ -49,6 +50,14 @@ function SignedIn({ children }: { children: ReactNode }) {
   );
 }
 
+/** A page that belongs to interns or to mentors only. Anyone else who lands on it (an old link, or the page
+ * the last person was on before signing out on this computer) goes to their own home page instead. */
+function OnlyFor({ role, children }: { role: Role; children: ReactNode }) {
+  const { profile } = useSession();
+  if (profile && profile.role !== role) return <Navigate to={profile.role === "mentor" ? "/mentor" : "/today"} replace />;
+  return <>{children}</>;
+}
+
 function SignedOut({ children }: { children: ReactNode }) {
   const { status } = useSession();
   const location = useLocation();
@@ -71,9 +80,9 @@ export function App() {
       <Route path="/signin" element={<SignedOut><SignInPage /></SignedOut>} />
       <Route path="/create-account" element={<SignedOut><CreateAccountPage /></SignedOut>} />
       <Route path="/reset-password" element={<SignedOut><ResetPasswordPage /></SignedOut>} />
-      <Route path="/welcome" element={<SignedIn><WelcomePage /></SignedIn>} />
-      <Route path="/focus" element={<SignedIn><FocusPage /></SignedIn>} />
-      <Route path="/now" element={<SignedIn><QuickAccessPage /></SignedIn>} />
+      <Route path="/welcome" element={<SignedIn><OnlyFor role="student"><WelcomePage /></OnlyFor></SignedIn>} />
+      <Route path="/focus" element={<SignedIn><OnlyFor role="student"><FocusPage /></OnlyFor></SignedIn>} />
+      <Route path="/now" element={<SignedIn><OnlyFor role="student"><QuickAccessPage /></OnlyFor></SignedIn>} />
       <Route element={<SignedIn><AppShell /></SignedIn>}>
         <Route index element={<Home />} />
         <Route path="/settings" element={<SettingsLayout />}>
@@ -95,8 +104,8 @@ export function App() {
           <Route path="account" element={<AccountSettings />} />
         </Route>
         <Route path="/more" element={<MorePage />} />
-        {PAGES.map(({ path, element }) => (
-          <Route key={path} path={path} element={element} />
+        {PAGES.map(({ path, element, role }) => (
+          <Route key={path} path={path} element={role ? <OnlyFor role={role}>{element}</OnlyFor> : element} />
         ))}
         <Route path="*" element={<Home />} />
       </Route>
