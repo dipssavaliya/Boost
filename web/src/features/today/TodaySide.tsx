@@ -1,10 +1,20 @@
 import { Link } from "react-router";
-import { Button, Icon, LinkButton } from "../../components/ui";
+import { Button, Icon, LinkButton, useToast } from "../../components/ui";
 import { clock, timeOfDay } from "../../lib/format";
 import { useT } from "../../lib/i18n";
 import { noticeDetail, noticeTitle, useNoticeActions } from "../../lib/notices";
 import { usePreferences } from "../../lib/preferences";
-import { BODY_TEXT, useTodayAction, type TodayInfo } from "../../lib/today";
+import { BODY_TEXT, useTodayAction, useTodayCards, type TodayInfo } from "../../lib/today";
+import type { TodayCards } from "../../lib/types";
+
+/** "Stop seeing this": the card goes, and Hidden from Today (and Settings) can bring it back. */
+function useStopSeeing() {
+  const t = useT();
+  const toast = useToast();
+  const cards = useTodayCards();
+  return (card: keyof TodayCards) =>
+    cards.mutate({ [card]: false }, { onSuccess: () => toast(t("Hidden. You can show it again under Hidden from Today, or in Settings.")) });
+}
 
 function NoticesCard({ info }: { info: TodayInfo }) {
   const t = useT();
@@ -76,10 +86,11 @@ function CapturesCard({ info }: { info: TodayInfo }) {
 function BodyCard({ info }: { info: TodayInfo }) {
   const t = useT();
   const action = useTodayAction();
+  const stopSeeing = useStopSeeing();
   const card = info.body;
   if (!card) return null;
   const text = BODY_TEXT[card.kind];
-  const stop = () => action.mutate({ path: "/me/today-cards", method: "PATCH", body: { water: false } });
+  const stop = () => stopSeeing("water");
   if (card.state === "logged" || card.state === "snoozed") {
     return (
       <section className="card stack-sm side-card" aria-live="polite">
@@ -143,7 +154,7 @@ function BodyCard({ info }: { info: TodayInfo }) {
 
 function CheckinCard({ info }: { info: TodayInfo }) {
   const t = useT();
-  const action = useTodayAction();
+  const stopSeeing = useStopSeeing();
   if (!info.checkin.show) return null;
   return (
     <section className="card stack-sm side-card" aria-labelledby="checkin-title">
@@ -155,10 +166,38 @@ function CheckinCard({ info }: { info: TodayInfo }) {
         <LinkButton to="/wellbeing/check-in" className="btn--accent-outline">
           {t("Start check-in")}
         </LinkButton>
-        <button type="button" className="link-button strong" onClick={() => action.mutate({ path: "/me/today-cards", method: "PATCH", body: { checkin: false } })}>
+        <button type="button" className="link-button strong" onClick={() => stopSeeing("checkin")}>
           {t("Stop seeing this")}
         </button>
       </div>
+    </section>
+  );
+}
+
+/** Cards hidden with "Stop seeing this", each with a way back. */
+function HiddenCards({ info }: { info: TodayInfo }) {
+  const t = useT();
+  const { preferences } = usePreferences();
+  const cards = useTodayCards();
+  const hidden: { key: keyof TodayCards; label: string }[] = [];
+  if (!info.cards.water) hidden.push({ key: "water", label: t("Body reminders") });
+  if (!info.cards.checkin && !preferences.fewerThings) hidden.push({ key: "checkin", label: t("Energy check-in") });
+  if (!hidden.length) return null;
+  return (
+    <section className="card stack-sm side-card" aria-labelledby="hidden-cards">
+      <h2 id="hidden-cards" className="h3">
+        {t("Hidden from Today")}
+      </h2>
+      <ul className="side-list">
+        {hidden.map((h) => (
+          <li key={h.key} className="hidden-card">
+            <span>{h.label}</span>
+            <button type="button" className="link-button small strong" disabled={cards.isPending} onClick={() => cards.mutate({ [h.key]: true })}>
+              {t("Show again")}
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -182,6 +221,7 @@ export function TodaySide({ info }: { info: TodayInfo | undefined }) {
       {!preferences.fewerThings && <CapturesCard info={info} />}
       <BodyCard info={info} />
       {!preferences.fewerThings && <CheckinCard info={info} />}
+      <HiddenCards info={info} />
     </div>
   );
 }

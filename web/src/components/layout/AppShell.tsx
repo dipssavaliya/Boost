@@ -159,6 +159,14 @@ function MainMenu() {
             )}
           </NavLink>
           {!mentor && (
+            <NavLink to="/guide" className="menu-link" data-tour="guide">
+              <span>
+                <Icon name="book" />
+                {t("Platform guide")}
+              </span>
+            </NavLink>
+          )}
+          {!mentor && (
             <NavLink to="/support/help" className="menu-link" data-tour="help">
               <span>
                 <Icon name="help" />

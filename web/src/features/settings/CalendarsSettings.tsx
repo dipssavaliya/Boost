@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { Button, Dialog, Notice, Tag, TextField, useToast } from "../../components/ui";
 import { api, errorMessage } from "../../lib/api";
@@ -22,6 +22,56 @@ export const connectionsKey = ["connections"] as const;
 
 export function useConnections() {
   return useQuery({ queryKey: connectionsKey, queryFn: () => api<Connection[]>("/connections") });
+}
+
+/** Opening a page asks the calendars again once the last update is this old. */
+const FRESH_FOR = 60_000;
+/** Coming back to Boost fires two browser events at once; they ask only once. */
+const SAME_RETURN = 5_000;
+
+/** Brings in what changed in Google, Outlook or Apple (an event moved or deleted there): straight away each
+ * time the student comes back to Boost from another tab or window, and when the page opens if the last update
+ * is more than a minute old. */
+export function useCalendarUpdates() {
+  const qc = useQueryClient();
+  const { data } = useConnections();
+  const sync = useMutation({
+    mutationFn: () => api("/connections/sync", { method: "POST" }),
+    onSettled: async () => {
+      await qc.invalidateQueries({ queryKey: connectionsKey });
+      await qc.invalidateQueries({ queryKey: ["tasks"] });
+    },
+  });
+  const on = (data ?? []).filter((c) => c.status === "connected" && ["google", "outlook", "icloud"].includes(c.provider));
+  const oldest = useRef<string | undefined>(undefined);
+  oldest.current = on.map((c) => c.lastSync ?? "").sort()[0];
+  const busy = useRef(false);
+  busy.current = sync.isPending;
+  const asked = useRef(0);
+  const connected = on.length > 0;
+  const { mutate } = sync;
+
+  useEffect(() => {
+    if (!connected) return;
+    const ask = () => {
+      asked.current = Date.now();
+      mutate();
+    };
+    const back = () => {
+      if (busy.current || document.visibilityState !== "visible" || Date.now() - asked.current < SAME_RETURN) return;
+      ask();
+    };
+    const last = oldest.current;
+    if (!last || Date.now() - new Date(last).getTime() > FRESH_FOR) ask();
+    document.addEventListener("visibilitychange", back);
+    window.addEventListener("focus", back);
+    return () => {
+      document.removeEventListener("visibilitychange", back);
+      window.removeEventListener("focus", back);
+    };
+  }, [connected, mutate]);
+
+  return { data, on, sync };
 }
 
 function AppleDialog({ provider, onClose }: { provider: Connection | null; onClose: () => void }) {

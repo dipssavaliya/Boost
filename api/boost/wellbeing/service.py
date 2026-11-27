@@ -41,7 +41,10 @@ IDEAS = {
     ),
     "move": Suggestion(key="move", title="Move a task that can wait", detail="Opens Plan My Day", link="/plan"),
     "time": Suggestion(
-        key="time", title="Ask for more time", detail="Draft a message", link="/write?mode=ask&goal=more-time"
+        key="time",
+        title="Email supervisor",
+        detail="A ready-to-change email about feeling overwhelmed",
+        link="/write?mode=ask&goal=overwhelmed",
     ),
     "burnout": Suggestion(
         key="burnout", title="Burnout resources", detail="From Sapphire", link="/support/resources/autistic-burnout"

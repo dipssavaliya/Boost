@@ -35,6 +35,7 @@ function useStops(): Stop[] {
       { path: "/progress", spots: ["focus"], title: t("Focus timer"), text: t("Start a focus timer here, on a task or just a timer. While it runs, the time left shows in this spot.") },
       { path: "/capture", spots: ["capture"], title: t("Capture"), text: t("Save a thought or a screenshot without leaving what you're doing. Press {key} from anywhere in Boost.", { key }) },
       { path: "/write", spots: ["write", "more"], title: t("Write with Boost"), text: t("Get help drafting, softening or replying to a message before you send it.") },
+      { path: "/guide/today", spots: ["guide", "more"], title: t("Platform guide"), text: t("A page for each part of Boost: what it is, when to use it and how. Open it whenever you want to learn or remind yourself.") },
       { path: "/support/help", spots: ["help", "more"], title: t("Ask for help"), text: t("Something not working in Boost? Tell the support team here, and they reply by email.") },
       { path: "/my-mentor", spots: ["mentor", "more"], title: t("My mentor"), text: t("Connect your mentor here, by email or with a code. They only see the reports you choose to send.") },
       { path: "/settings/comfort", spots: ["settings", "more"], title: t("Settings"), text: t("Text size, colours, sounds, reminders, calendars and privacy. You can take this tour again from here.") },

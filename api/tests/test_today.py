@@ -15,23 +15,34 @@ def test_morning_review(ruth, clock_at, store):
     assert ruth.get("/api/today").json()["review"]["hidden"] is False
 
 
-def test_water_reminder_cycle(ruth, clock_at):
+def test_body_reminder_cycle(ruth, clock_at):
     clock_at("2026-10-22T08:30")  # before 9:00: nothing
     assert ruth.get("/api/today").json()["body"] is None
-    clock_at("2026-10-22T10:01")  # an hour after the day starts
+    clock_at("2026-10-22T10:01")  # water would be due by now, but Today never asks about water
+    assert ruth.get("/api/today").json()["body"] is None
+    clock_at("2026-10-22T10:31")  # 90 minutes after the day starts
     card = ruth.get("/api/today").json()["body"]
-    assert card["kind"] == "water" and card["state"] == "due"
-    logged = ruth.post("/api/today/body/water/log").json()
+    assert card["kind"] == "move" and card["state"] == "due"
+    logged = ruth.post("/api/today/body/move/log").json()
     card = ruth.get("/api/today").json()["body"]
-    assert card["state"] == "logged" and card["nextAt"] == "2026-10-22T15:01:00Z"
+    assert card["state"] == "logged" and card["nextAt"] == "2026-10-22T16:01:00Z"
     assert ruth.delete(f"/api/today/body/logs/{logged['id']}").status_code == 204
     assert ruth.get("/api/today").json()["body"]["state"] == "due"
-    until = ruth.post("/api/today/body/water/snooze", json={"minutes": 15}).json()["until"]
-    assert until == "2026-10-22T14:16:00Z"
+    until = ruth.post("/api/today/body/move/snooze", json={"minutes": 15}).json()["until"]
+    assert until == "2026-10-22T14:46:00Z"
     assert ruth.get("/api/today").json()["body"]["state"] == "snoozed"
-    clock_at("2026-10-22T10:20")
+    clock_at("2026-10-22T10:50")
     assert ruth.get("/api/today").json()["body"]["state"] == "due"
+    # Hidden from Today, then shown again.
     ruth.patch("/api/me/today-cards", json={"water": False})
+    assert ruth.get("/api/today").json()["body"] is None
+    ruth.patch("/api/me/today-cards", json={"water": True})
+    assert ruth.get("/api/today").json()["body"]["kind"] == "move"
+
+
+def test_water_logged_on_a_break_doesnt_show_on_today(ruth, clock_at):
+    clock_at("2026-10-22T09:20")
+    ruth.post("/api/today/body/water/log")
     assert ruth.get("/api/today").json()["body"] is None
 
 

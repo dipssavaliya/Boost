@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 import type { NoticeText } from "./notices";
+import { useSession } from "./session";
+import type { Profile, TodayCards } from "./types";
 
 export type BodyKind = "water" | "eat" | "move" | "bathroom" | "rest";
 
@@ -28,6 +30,19 @@ export function useTodayAction() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: todayKey });
       void qc.invalidateQueries({ queryKey: ["notices"] });
+    },
+  });
+}
+
+/** Hides a card on Today ("Stop seeing this") or shows it again, here or in Settings. */
+export function useTodayCards() {
+  const qc = useQueryClient();
+  const { setProfile } = useSession();
+  return useMutation({
+    mutationFn: (change: Partial<TodayCards>) => api<Profile>("/me/today-cards", { method: "PATCH", body: change }),
+    onSuccess: (profile) => {
+      setProfile(profile);
+      void qc.invalidateQueries({ queryKey: todayKey });
     },
   });
 }

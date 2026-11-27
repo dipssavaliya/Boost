@@ -7,7 +7,7 @@ import { api, errorMessage } from "../../lib/api";
 import { addDays, asDate, clock, currentLocale, dayColumn, dayLong, dayShort, duration, hourLabel, isPast, minutesNow, monthName, range, startOfWeek, timeOfDay, todayString, weekdayName } from "../../lib/format";
 import { useT, type Translate } from "../../lib/i18n";
 import { keys, listColour, listName, taskMinutes, useLists, useSummary, useTaskMutations, type Block, type CalendarData, type CalendarEvent, type ReshuffleNote, type Task } from "../../lib/tasks";
-import { connectionsKey, useConnections } from "../settings/CalendarsSettings";
+import { useCalendarUpdates } from "../settings/CalendarsSettings";
 import { EVENT_ICONS, EventForm, EventPreview } from "./EventDialogs";
 import { QuickTaskDialog } from "./QuickTaskDialog";
 import { TaskPreview, type TaskPick } from "./TaskPreview";
@@ -43,23 +43,8 @@ function firstHourInView(days: CalendarData["days"], today: string, now: number,
 /** "Google and Outlook: two-way · Apple Calendar: imported · synced 10:14" */
 function SyncLine() {
   const t = useT();
-  const qc = useQueryClient();
-  const { data } = useConnections();
-  const on = (data ?? []).filter((c) => c.status === "connected" && ["google", "outlook", "icloud"].includes(c.provider));
-  const sync = useMutation({
-    mutationFn: () => api("/connections/sync", { method: "POST" }),
-    onSettled: async () => {
-      await qc.invalidateQueries({ queryKey: connectionsKey });
-      await qc.invalidateQueries({ queryKey: ["tasks"] });
-    },
-  });
-  const oldest = on.map((c) => c.lastSync ?? "").sort()[0];
-  const stale = on.length > 0 && (!oldest || Date.now() - new Date(oldest).getTime() > 5 * 60_000);
-  // Opening the calendar brings in changes made in Google, Outlook or Apple since the last update.
-  const { mutate, isIdle } = sync;
-  useEffect(() => {
-    if (stale && isIdle) mutate();
-  }, [stale, isIdle, mutate]);
+  // Opening the calendar, or coming back to it, brings in changes made in Google, Outlook or Apple.
+  const { data, on, sync } = useCalendarUpdates();
   if (!data) return null;
   if (!on.length)
     return (

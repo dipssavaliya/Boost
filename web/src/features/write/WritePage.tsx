@@ -65,6 +65,13 @@ export function WritePage() {
     const none: Record<WriteMode, ModeProps["start"]> = { draft: null, rewrite: null, ask: null, reply: null, prepare: null };
     if (template) none[TEMPLATE_MODE[template.slug] ?? "ask"] = { goal: t(template.goal), audience: template.audience, source: t("From the template: {title}", { title: t(template.title) }) };
     if (params.get("goal") === "more-time") none.ask = { goal: t("Ask for more time on: "), audience: "My manager" };
+    // "Email supervisor" on Wellbeing: a starting point for telling them you're overwhelmed, to change as you like.
+    if (params.get("goal") === "overwhelmed")
+      none.ask = {
+        goal: t("Let my supervisor know I'm feeling overwhelmed today and finding it hard to keep up. Ask if we can look at my priorities together, and if some of my tasks can wait or have a later deadline. Suggest a short check-in today or tomorrow."),
+        audience: "My manager",
+        source: t("A starting point from Wellbeing. Change any words you like, then press Write my message."),
+      };
     if (meeting.data) {
       const m = meeting.data;
       const asker = m.paragraphs.find((p) => p.tone?.label === "directive" && p.speaker)?.speaker ?? undefined;

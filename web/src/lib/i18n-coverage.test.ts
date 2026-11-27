@@ -33,6 +33,7 @@ const SCREENS = [
   "features/mentor/MyMentorPage.tsx",
   "features/write/WriteFiles.tsx",
   "features/auth/AuthPages.tsx",
+  "features/guide/GuidePage.tsx",
 ];
 
 function sentences(file: string): string[] {

@@ -9,6 +9,7 @@ import { useSession } from "../../lib/session";
 import { usePlan, useLists, type Block, type Plan } from "../../lib/tasks";
 import { useToday } from "../../lib/today";
 import { Timeline } from "../planning/Timeline";
+import { useCalendarUpdates } from "../settings/CalendarsSettings";
 import { TodaySide } from "./TodaySide";
 import { MorningReview } from "./MorningReview";
 
@@ -125,6 +126,7 @@ export function TodayPage() {
   const { data: lists } = useLists();
   const now = useNowMinute();
   const focus = useFocus();
+  useCalendarUpdates(); // a meeting moved or deleted in the calendar shows here too
 
   if (plan.isLoading) return <LoadingState label={t("Getting today ready")} />;
   if (plan.isError) return <ErrorState error={plan.error} onRetry={() => plan.refetch()} />;

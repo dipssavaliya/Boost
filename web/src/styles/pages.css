@@ -2622,6 +2622,13 @@ a.task-row__title:hover {
   list-style: none;
 }
 
+.hidden-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
 .side-list--times li {
   display: grid;
   grid-template-columns: 3.2rem minmax(0, 1fr);
@@ -4661,4 +4668,165 @@ button.cal-block {
 /* My mentor: one readable column. */
 .my-mentor {
   max-width: 40rem;
+}
+
+/* Platform guide: the page on the left, the list of parts on the right; one column on narrow screens. */
+.guide {
+  display: grid;
+  grid-template-columns: minmax(0, 46rem) minmax(14rem, 17rem);
+  gap: var(--space-5);
+  align-items: start;
+}
+.guide-page {
+  display: grid;
+  gap: var(--space-5);
+}
+.guide-page__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.guide-page__icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.guide-page__title {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.guide-page__title p,
+.guide-page__title h2 {
+  margin: 0;
+}
+.guide-page__where {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunk);
+}
+.guide-page__where .icon {
+  flex: none;
+  margin-top: 0.1rem;
+}
+.guide-section {
+  display: grid;
+  gap: var(--space-2);
+}
+.guide-section h3,
+.guide-section p {
+  margin: 0;
+}
+.guide-list,
+.guide-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 1.4rem;
+}
+.guide-steps li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+.guide-parts {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+.guide-parts dt {
+  font-weight: 700;
+}
+.guide-parts dd {
+  margin: 0;
+}
+.guide-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--rule-width) solid var(--rule);
+}
+.guide-nav__next > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.guide-nav__tip {
+  margin: calc(-1 * var(--space-3)) 0 0;
+  text-align: right;
+}
+.guide-contents {
+  position: sticky;
+  top: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.guide-contents h2 {
+  margin: 0;
+}
+.guide-contents ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.guide-contents__link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 42px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  text-decoration: none;
+}
+.guide-contents__link:hover {
+  background: var(--surface-sunk);
+}
+.guide-contents__link[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+}
+.guide-contents__link .icon {
+  flex: none;
+}
+.guide-contents__number {
+  flex: none;
+  min-width: 1.4rem;
+  color: var(--ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-align: right;
+}
+@media (max-width: 960px) {
+  .guide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .guide-contents {
+    position: static;
+  }
+}
+@media (max-width: 560px) {
+  .guide-nav {
+    justify-content: stretch;
+  }
+  .guide-nav > * {
+    flex: 1 1 100%;
+  }
+  .guide-nav__tip {
+    display: none;
+  }
 }

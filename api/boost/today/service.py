@@ -11,7 +11,8 @@ from ..tasks.service import Tasks
 from ..wellbeing.service import checkin_finished
 from .models import BodyCard, CaptureLine, CheckinCard, LogResult, NoticeLine, Review, TodayInfo
 
-ORDER = ("water", "eat", "move", "rest", "bathroom")
+# The reminders that can show on Today. Water is left out: Today never asks about water.
+ORDER = ("eat", "move", "rest", "bathroom")
 JUST_LOGGED = timedelta(minutes=10)
 
 

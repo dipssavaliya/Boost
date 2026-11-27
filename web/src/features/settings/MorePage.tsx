@@ -10,6 +10,7 @@ const PLACES: { to: string; label: string; icon: IconName }[] = [
   { to: "/wellbeing", label: "Wellbeing", icon: "wellbeing" },
   { to: "/support", label: "Support", icon: "support" },
   { to: "/progress", label: "Progress", icon: "progress" },
+  { to: "/guide", label: "Platform guide", icon: "book" },
   { to: "/support/help", label: "Ask for help", icon: "help" },
   { to: "/my-mentor", label: "My mentor", icon: "people" },
   { to: "/now", label: "Quick access", icon: "timer" },

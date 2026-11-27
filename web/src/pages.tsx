@@ -9,6 +9,7 @@ import { MeetingsPage } from "./features/meetings/MeetingsPage";
 import { MentorHomePage, MentorReportPage, MentorReportsPage, MentorRequestsPage } from "./features/mentor/MentorPages";
 import { MyMentorPage } from "./features/mentor/MyMentorPage";
 import { PlanMyDayPage } from "./features/planning/PlanMyDayPage";
+import { GuidePage } from "./features/guide/GuidePage";
 import { EveningReviewPage } from "./features/progress/EveningReviewPage";
 import { ProgressPage } from "./features/progress/ProgressPage";
 import { BrainDumpPage } from "./features/tasks/BrainDumpPage";
@@ -52,6 +53,8 @@ export const PAGES: { path: string; element: ReactElement; role?: Role }[] = [
   { path: "/support/:section", element: <SupportPage /> },
   { path: "/progress", role: "student", element: <ProgressPage /> },
   { path: "/my-mentor", role: "student", element: <MyMentorPage /> },
+  { path: "/guide", role: "student", element: <GuidePage /> },
+  { path: "/guide/:slug", role: "student", element: <GuidePage /> },
   { path: "/progress/evening", role: "student", element: <EveningReviewPage /> },
   { path: "/capture", role: "student", element: <ContextAnchorPage /> },
   { path: "/mentor", role: "mentor", element: <MentorHomePage /> },

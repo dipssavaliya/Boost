@@ -49,9 +49,15 @@ export function AskMode({ aiOn, onCopyable, start }: ModeProps) {
   useEffect(() => {
     if (start?.goal) window.setTimeout(() => {
       const el = goalRef.current;
-      if (el) {
-        el.focus();
-        el.setSelectionRange(el.value.length, el.value.length);
+      if (!el) return;
+      el.focus();
+      if (el.value.endsWith(" ")) {
+        el.setSelectionRange(el.value.length, el.value.length); // "Ask for more time on: " waits for the rest
+      } else {
+        // A whole starting text: the box shows all of it, from the first word.
+        if (el.offsetParent !== null) el.style.height = `${el.scrollHeight + 2}px`;
+        el.setSelectionRange(0, 0);
+        el.scrollTop = 0;
       }
     }, 0);
   }, [start?.goal]);

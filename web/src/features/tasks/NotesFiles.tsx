@@ -11,6 +11,8 @@ const NOTE_FILES = 5;
 const FILE_MB = 10;
 /** The hosted server takes about 32 MB in one request, so bigger sets go in more than one. */
 const SEND_MB = 25;
+/** The server reads up to 5 files in one request; more go in the next one. */
+const PER_REQUEST = 5;
 /** Phone photos are made smaller before they are sent: quicker to send and read, the words stay sharp. */
 const LONG_SIDE = 2000;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
@@ -79,41 +81,79 @@ async function shrink(file: File): Promise<File> {
   }
 }
 
+/** The words a file adds: nothing until it is read (a half-scanned PDF still gives its typed part). */
+function wordsOf(f: NoteFile): string {
+  return f.state === "read" || f.code === "partly" ? f.text.trim() : "";
+}
+
 /** Everything for the brain dump in one text: each file's words in order, then the student's own notes. */
 export function combine(items: NoteFile[], typed: string): string {
-  return [...items.map((f) => (f.state === "read" || f.code === "partly" ? f.text.trim() : "")), typed.trim()].filter(Boolean).join("\n\n");
+  return [...items.map(wordsOf), typed.trim()].filter(Boolean).join("\n\n");
+}
+
+/** Less room than this is no room: hardly any file's words would fit. */
+const LEAST_ROOM = 100;
+
+/** True when the characters left can't take another file. */
+export function noRoom(used: number, max: number): boolean {
+  return max - used < LEAST_ROOM;
+}
+
+/**
+ * Files taken in order while their words fit in max characters together. A file that would go over is left
+ * out (over), and a later, shorter one can still fit. text is what is sent; used is its length.
+ */
+export function fitFiles(items: NoteFile[], max: number): { text: string; used: number; over: Set<number> } {
+  let text = "";
+  const over = new Set<number>();
+  for (const f of items) {
+    const words = wordsOf(f);
+    if (!words) continue;
+    const next = text ? `${text}\n\n${words}` : words;
+    if (next.length > max) over.add(f.id);
+    else text = next;
+  }
+  return { text, used: text.length, over };
 }
 
 /**
  * Photos and PDFs of notes for one brain dump. Files added together are read together (one request);
  * the words come back per file so the student can check each one against the paper.
  */
-export function useNoteFiles(aiOn: boolean | null) {
+export function useNoteFiles(aiOn: boolean | null, { maxFiles = NOTE_FILES, maxChars }: { maxFiles?: number; maxChars?: number } = {}) {
   const [items, setItems] = useState<NoteFile[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const count = useRef(0);
   count.current = items.length;
+  const latest = useRef(items);
+  latest.current = items;
   const urls = useRef(new Set<string>());
 
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
   const patch = (id: number, change: Partial<NoteFile>) => setItems((all) => all.map((f) => (f.id === id ? { ...f, ...change } : f)));
 
-  const readGroup = useCallback(async (entries: NoteFile[]) => {
+  /** Reads one group of files. Returns the words each one gave. */
+  const readGroup = useCallback(async (entries: NoteFile[]): Promise<string[]> => {
     const form = new FormData();
     entries.forEach((e) => form.append("files", e.file, e.file.name));
     try {
       const found = await api<PageRead[]>("/assist/read-pages", { method: "POST", body: form });
-      entries.forEach((e, i) => {
+      return entries.map((e, i) => {
         const r = found[i];
-        if (!r) return patch(e.id, { state: "problem", problem: "Something went wrong. Please try again.", code: "error" });
+        if (!r) {
+          patch(e.id, { state: "problem", problem: "Something went wrong. Please try again.", code: "error" });
+          return "";
+        }
         const failed = Boolean(r.code) && r.code !== "partly";
         patch(e.id, { state: failed ? "problem" : "read", text: r.text, lines: r.lines, pages: r.pages, problem: r.problem, code: r.code });
+        return failed ? "" : r.text.trim();
       });
     } catch (err) {
       const problem = err instanceof Error && err.message ? err.message : "Something went wrong. Please try again.";
       const code = err instanceof ApiError ? err.code : "error";
       entries.forEach((e) => patch(e.id, { state: "problem", problem, code }));
+      return entries.map(() => "");
     }
   }, []);
 
@@ -122,22 +162,35 @@ export function useNoteFiles(aiOn: boolean | null) {
       const groups: NoteFile[][] = [];
       let size = 0;
       for (const e of entries) {
-        if (!groups.length || size + e.file.size > SEND_MB * 1024 * 1024) {
+        if (!groups.length || groups[groups.length - 1].length >= PER_REQUEST || size + e.file.size > SEND_MB * 1024 * 1024) {
           groups.push([]);
           size = 0;
         }
         groups[groups.length - 1].push(e);
         size += e.file.size;
       }
-      for (const group of groups) await readGroup(group);
+      // With a character limit, files are read only while there is room: once the characters are used up,
+      // the rest wait (no reading, so no cost) until a file is removed.
+      let used = maxChars ? fitFiles(latest.current, maxChars).used : 0;
+      for (const group of groups) {
+        if (maxChars && noRoom(used, maxChars)) {
+          group.forEach((e) => patch(e.id, { state: "problem", problem: "Not read: there's no room left in the 8,000 characters. Remove a file to make room, then press Try again.", code: "no_room" }));
+          continue;
+        }
+        for (const words of await readGroup(group)) {
+          if (!words || !maxChars) continue;
+          const next = used + (used ? 2 : 0) + words.length;
+          if (next <= maxChars) used = next;
+        }
+      }
     },
-    [readGroup],
+    [readGroup, maxChars],
   );
 
   const add = useCallback(
     async (picked: File[]) => {
       setNotice(null);
-      const room = NOTE_FILES - count.current;
+      const room = maxFiles - count.current;
       if (picked.length > room) setNotice("You can add up to 5 files at a time. Turn these into tasks first, then add the rest.");
       count.current += Math.min(picked.length, Math.max(room, 0)); // two quick drops in a row still stop at 5
       const fresh: NoteFile[] = [];
@@ -164,7 +217,7 @@ export function useNoteFiles(aiOn: boolean | null) {
       setItems((all) => [...all, ...fresh]);
       await read(fresh.filter((f) => f.state === "reading"));
     },
-    [aiOn, read],
+    [aiOn, read, maxFiles],
   );
 
   const remove = useCallback((id: number) => {
@@ -196,7 +249,7 @@ export function useNoteFiles(aiOn: boolean | null) {
     setNotice(null);
   }, []);
 
-  return { items, notice, add, remove, retry, clear, setText: (id: number, text: string) => patch(id, { text }), reading: items.some((f) => f.state === "reading"), full: items.length >= NOTE_FILES };
+  return { items, notice, add, remove, retry, clear, setText: (id: number, text: string) => patch(id, { text }), reading: items.some((f) => f.state === "reading"), full: items.length >= maxFiles };
 }
 
 export type NoteFiles = ReturnType<typeof useNoteFiles>;
@@ -225,10 +278,11 @@ export function NotesDrop({ over, setOver, onFiles, onPick, label }: { over: boo
   );
 }
 
-function statusLine(t: ReturnType<typeof useT>, f: NoteFile): string {
+function statusLine(t: ReturnType<typeof useT>, f: NoteFile, chars: boolean): string {
   if (f.state === "reading") return t("Reading…");
   if (f.state === "problem") return t("Not read");
-  const lines = f.lines === 0 ? t("No words found") : f.lines === 1 ? t("1 line read") : t("{n} lines read", { n: f.lines });
+  let lines = f.lines === 0 ? t("No words found") : f.lines === 1 ? t("1 line read") : t("{n} lines read", { n: f.lines });
+  if (chars && f.lines > 0) lines += ` · ${t("{n} characters", { n: f.text.trim().length.toLocaleString(currentLocale()) })}`;
   if (f.kind === "photo") return lines;
   return `${f.pages === 1 ? t("1 page") : t("{n} pages", { n: f.pages })} · ${lines}`;
 }
@@ -236,8 +290,9 @@ function statusLine(t: ReturnType<typeof useT>, f: NoteFile): string {
 /**
  * One photo or PDF: its picture, name and what happened, a plain note if Boost couldn't read it, and its
  * words to check. fold: the words sit behind "See or fix the words" (Write with Boost, where they're background).
+ * chars: its number of characters shows too. over: why its words aren't used (they don't fit).
  */
-export function NoteFileCard({ file: f, index, notes, fold = false }: { file: NoteFile; index: number; notes: NoteFiles; fold?: boolean }) {
+export function NoteFileCard({ file: f, index, notes, fold = false, chars = false, over = null }: { file: NoteFile; index: number; notes: NoteFiles; fold?: boolean; chars?: boolean; over?: string | null }) {
   const t = useT();
   const words = (
     <div className="field">
@@ -261,7 +316,7 @@ export function NoteFileCard({ file: f, index, notes, fold = false }: { file: No
           <p className="strong note-file__name">
             {index + 1}. {f.name}
           </p>
-          <p className="small muted">{statusLine(t, f)}</p>
+          <p className="small muted">{statusLine(t, f, chars)}</p>
         </div>
         <IconButton icon="close" label={t("Remove {name}", { name: f.name })} onClick={() => notes.remove(f.id)} />
       </div>
@@ -269,7 +324,7 @@ export function NoteFileCard({ file: f, index, notes, fold = false }: { file: No
         <Notice tone={f.code === "partly" || f.code === "helper_off" ? "info" : "error"}>
           <span>{t(f.problem)}</span>{" "}
           {(f.code === "partly" || f.code === "helper_off") && <Link to="/settings/privacy#ai">{t("Turn it on in Settings")}</Link>}
-          {(f.code === "assistant_unavailable" || f.code === "error") && (
+          {(f.code === "assistant_unavailable" || f.code === "error" || f.code === "no_room") && (
             <span className="row" style={{ marginTop: "var(--space-2)" }}>
               <Button size="sm" onClick={() => notes.retry(f.id)}>
                 {t("Try again")}
@@ -278,6 +333,7 @@ export function NoteFileCard({ file: f, index, notes, fold = false }: { file: No
           )}
         </Notice>
       )}
+      {over && <Notice tone="attention">{over}</Notice>}
       {(f.state === "read" || f.code === "partly") &&
         (fold ? (
           <details className="note-file__words">

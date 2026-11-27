@@ -35,6 +35,8 @@ def test_suggestions_follow_the_checkin(ruth, store, clock_at):
     s = page["suggestions"]
     assert s["show"] and s["reason"] == "Your check-in shows more tiredness than usual. These are optional."
     assert [i["key"] for i in s["items"]] == ["rest", "move", "time", "burnout"]
+    email = s["items"][2]
+    assert email["title"] == "Email supervisor" and email["link"] == "/write?mode=ask&goal=overwhelmed"
     ruth.put("/api/wellbeing/suggestions", json={"hidden": True})
     assert ruth.get("/api/wellbeing").json()["suggestions"] == {
         "show": False,

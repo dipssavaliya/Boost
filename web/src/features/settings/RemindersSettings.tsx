@@ -1,5 +1,9 @@
 import { useId, useState } from "react";
 import { Button, CheckRow, Notice, useToast } from "../../components/ui";
+import { errorMessage } from "../../lib/api";
+import { useSession } from "../../lib/session";
+import { useTodayCards } from "../../lib/today";
+import type { TodayCards } from "../../lib/types";
 import { clockFromHHMM } from "../../lib/format";
 import { useT, type Translate } from "../../lib/i18n";
 import type { BodyReminders, EveryReminder, NotificationSettings } from "../../lib/types";
@@ -69,7 +73,6 @@ function BodyRemindersCard() {
     <SettingsCard title={t("Body reminders")} id="body">
       <p className="small muted">{t("Gentle cards you can close. Nothing happens if you ignore them.")}</p>
       <div className="reminder-list">
-        <EveryRow label="Drink water" value={r.water} onChange={(water) => save({ ...r, water })} />
         <div className="reminder-row">
           <label className="checkbox" htmlFor={`${eatId}-on`}>
             <input id={`${eatId}-on`} type="checkbox" checked={r.eat.on} onChange={(e) => save({ ...r, eat: { ...r.eat, on: e.target.checked } })} />
@@ -247,10 +250,34 @@ function QuickAccessCard() {
   );
 }
 
+/** The cards on Today that "Stop seeing this" hides: they can always be turned back on here. */
+function TodayCardsCard() {
+  const t = useT();
+  const { profile } = useSession();
+  const cards = useTodayCards();
+  // The box changes as soon as it's pressed, while the change is saved (and goes back if saving fails).
+  const [pressed, setPressed] = useState<Partial<TodayCards>>({});
+  if (!profile) return null;
+  const on = { ...profile.todayCards, ...pressed };
+  const flip = (card: keyof TodayCards, value: boolean) => {
+    setPressed((p) => ({ ...p, [card]: value }));
+    cards.mutate({ [card]: value }, { onSettled: () => setPressed((p) => Object.fromEntries(Object.entries(p).filter(([k]) => k !== card))) });
+  };
+  return (
+    <SettingsCard title={t("Cards on Today")} id="today-cards">
+      <p className="small muted">{t("Turn a card off to stop seeing it on Today. Turn it back on any time.")}</p>
+      <CheckRow label={t("Body reminders")} description={t("Eating, moving, resting and bathroom breaks, as set above.")} checked={on.water} onChange={(value) => flip("water", value)} />
+      <CheckRow label={t("Energy check-in")} description={t("The daily check-in about your energy.")} checked={on.checkin} onChange={(value) => flip("checkin", value)} />
+      {cards.isError && <Notice tone="error">{errorMessage(cards.error)}</Notice>}
+    </SettingsCard>
+  );
+}
+
 export function RemindersSettings() {
   return (
     <>
       <BodyRemindersCard />
+      <TodayCardsCard />
       <NotificationsCard />
       <QuickAccessCard />
     </>

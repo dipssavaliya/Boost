@@ -50,7 +50,7 @@ function StepWhat() {
         <Point icon="tasks" title="Plan without stress" text="See how long things take, break big tasks into steps, and let unfinished work move to tomorrow." />
         <Point icon="meetings" title="Understand meetings" text="Turn a recording into notes and next steps, with hints about tone." />
         <Point icon="write" title="Write with less worry" text="Get help drafting or softening a message before you send it." />
-        <Point icon="wellbeing" title="Look after your energy" text="Optional check-ins and gentle reminders to drink water or take a break." />
+        <Point icon="wellbeing" title="Look after your energy" text="Optional check-ins and gentle reminders to eat, move or take a break." />
       </ul>
     </div>
   );
