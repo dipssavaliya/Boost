@@ -2312,7 +2312,6 @@ const fr: Record<string, string> = {
   "Welcome to Boost": "Bienvenue dans Boost",
   "Welcome, step {n} of {total}": "Bienvenue, étape {n} sur {total}",
   "Wellbeing": "Bien-être",
-  "Wellbeing (private by default)": "Bien-être (privé par défaut)",
   "Wellbeing is added at the end.": "Le bien-être est ajouté à la fin.",
   "What": "Quoi",
   "What Boost did": "Ce que Boost a fait",

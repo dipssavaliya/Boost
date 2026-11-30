@@ -303,7 +303,7 @@ function ReportCard({ onShared }: { onShared: (r: SharedReport) => void }) {
             <Checkbox key={s} label={t(SECTION_HEAD[s])} checked={include[s]} onChange={(on) => flip(s, on)} />
           ))}
         </div>
-        <Checkbox label={t("Wellbeing (private by default)")} checked={include.wellbeing} onChange={(on) => flip("wellbeing", on)} />
+        <Checkbox label={t("Wellbeing")} checked={include.wellbeing} onChange={(on) => flip("wellbeing", on)} />
       </fieldset>
       <label htmlFor="report-text" className="visually-hidden">
         {t("Report text")}
