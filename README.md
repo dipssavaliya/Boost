@@ -8,7 +8,11 @@ A calm, private workplace companion for autistic and neurodivergent interns, bui
 - **scripts/dev.py**: one place for setup, start and tests.
 - **deploy/** and **Dockerfile**: putting Boost online on Google Cloud.
 
-Design: [Boost App Design (Figma)](https://www.figma.com/design/6Bxe6YDSGMXKgt6bUDYz1i)
+Design: [Boost App Design (Figma)](https://www.figma.com/proto/6Bxe6YDSGMXKgt6bUDYz1i/Boost-App-Design?node-id=11-2&t=01KbbT59n6S3DANa-0&scaling=min-zoom&content-scaling=fixed&page-id=0%3A1&starting-point-node-id=11%3A2&show-proto-sidebar=1)
+
+Database : https://firebase.google.com/docs/firestore
+
+Application URL : https://boost-hdwkpl2wgq-pd.a.run.app/signin
 
 ## What's in Boost
 
